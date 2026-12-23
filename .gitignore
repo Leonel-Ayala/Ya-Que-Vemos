@@ -1,0 +1,33 @@
+# Dependencias
+node_modules/
+
+# Expo y artefactos de compilación
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+
+# Variables de entorno y secretos (nunca versionar)
+.env
+.env.local
+.env*.local
+
+# Carpetas nativas generadas
+ya-que-vemos-app/ios/
+ya-que-vemos-app/android/
+
+# Archivos temporales de Microsoft Office
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*

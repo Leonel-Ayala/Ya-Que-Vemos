@@ -1,0 +1,38 @@
+name: Tests & Typecheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  mobile-and-bff:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ya-que-vemos-app/package-lock.json
+
+      - name: Verify BFF Proxy syntax
+        run: |
+          node --check bff-proxy/server.mjs
+          node --check bff-proxy/cloudflare-worker.mjs
+
+      - name: Install mobile dependencies
+        working-directory: ya-que-vemos-app
+        run: npm ci --legacy-peer-deps
+
+      - name: TypeScript check
+        working-directory: ya-que-vemos-app
+        run: npm run typecheck
+
+      - name: Run Jest unit and component tests
+        working-directory: ya-que-vemos-app
+        run: npm test -- --watchAll=false
