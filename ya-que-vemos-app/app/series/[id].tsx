@@ -125,9 +125,11 @@ export default function SeriesDetailScreen() {
 
               {!hasAnyAvailable ? (
                 <Text style={styles.hint}>
-                  Disponibilidad en Chile no reportada por TVmaze. Activa TMDB en el
-                  BFF Proxy para disponibilidad oficial completa en CL (incluyendo
-                  Mercado Play y Pluto TV).
+                  {series.source === 'tmdb'
+                    ? 'Actualmente no figura disponible en estas 8 plataformas en Chile (datos vía TMDB / JustWatch).'
+                    : series.source === 'tvmaze'
+                      ? 'Disponibilidad en Chile no reportada por TVmaze. Si ya activaste TMDB, verifica que bff-proxy esté corriendo.'
+                      : 'No disponible actualmente en estas plataformas en Chile.'}
                 </Text>
               ) : null}
             </View>
