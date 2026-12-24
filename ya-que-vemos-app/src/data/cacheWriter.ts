@@ -15,7 +15,8 @@ export interface RemoteSeriesCacheEntry {
  * Never overwrites curated 'seed' rows (preserving Spanish synopses & L1 links).
  */
 export async function cacheRemoteSeriesBatch(
-  entries: RemoteSeriesCacheEntry[]
+  entries: RemoteSeriesCacheEntry[],
+  region = 'CL'
 ): Promise<void> {
   if (entries.length === 0) {
     return;
@@ -30,7 +31,11 @@ export async function cacheRemoteSeriesBatch(
         series.normalizedTitle
       );
 
-      if (existing && existing.source === 'seed') {
+      if (
+        existing &&
+        (existing.source === 'seed' ||
+          (existing.source === 'tmdb' && series.source === 'tvmaze'))
+      ) {
         continue;
       }
 
@@ -82,6 +87,12 @@ export async function cacheRemoteSeriesBatch(
           series.synopsisShort
         );
       }
+
+      await db.runAsync(
+        'DELETE FROM series_platform_availability WHERE series_id = ? AND region = ?;',
+        series.id,
+        region
+      );
 
       for (const a of availability) {
         await db.runAsync(
