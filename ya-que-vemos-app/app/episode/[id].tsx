@@ -169,14 +169,19 @@ export default function EpisodeDetailScreen() {
   const brandColor = detail ? platformBrandColors[detail.platform.id] : colors.oceanBlue;
 
   const isMovie = detail?.series.mediaType === 'movie';
+  const isTmdbWatchRedirect =
+    pendingRedirect?.level === 2 &&
+    pendingRedirect.url.startsWith('https://www.themoviedb.org/');
   const levelDescription =
     pendingRedirect?.level === 1
       ? isMovie
         ? 'Nivel 1 • Enlace directo a la película'
         : 'Nivel 1 • Enlace directo al capítulo'
       : pendingRedirect?.level === 2
-        ? 'Nivel 2 • Ficha oficial del título'
-        : 'Nivel 3 • Búsqueda oficial segura';
+        ? isTmdbWatchRedirect
+          ? 'Nivel 2 • Enlace oficial vía TMDB / JustWatch (CL)'
+          : 'Nivel 2 • Ficha oficial del título'
+        : 'Nivel 3 • Acceso oficial (usa "Copiar título" si aplica)';
 
   return (
     <View style={styles.screen}>

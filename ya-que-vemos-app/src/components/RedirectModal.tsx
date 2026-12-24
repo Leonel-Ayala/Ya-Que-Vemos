@@ -1,4 +1,5 @@
-import React from 'react';
+import * as Clipboard from 'expo-clipboard';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, ergonomics, fonts, fontSizes, radii, spacing } from '../theme/tokens';
 
@@ -16,7 +17,8 @@ interface RedirectModalProps {
 
 /**
  * Faithful to Penpot "Modal Redirección" (r=20, #EDF8FF, border #033349).
- * Transparently shows which cascade level (L1/L2/L3) is being opened.
+ * Transparently shows which cascade level (L1/L2/L3) is being opened
+ * and lets the user copy the title in 1 tap for apps without ?q= search links.
  */
 export function RedirectModal({
   visible,
@@ -29,6 +31,20 @@ export function RedirectModal({
   onClose,
   onReopen,
 }: RedirectModalProps) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setCopied(false);
+    }
+  }, [visible]);
+
+  const handleCopyTitle = async () => {
+    await Clipboard.setStringAsync(seriesTitle);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <Modal
       visible={visible}
@@ -66,6 +82,22 @@ export function RedirectModal({
                 <Text style={styles.primaryBtnText}>Volver a abrir</Text>
               </Pressable>
             ) : null}
+
+            <Pressable
+              onPress={handleCopyTitle}
+              accessibilityRole="button"
+              accessibilityLabel={`Copiar título ${seriesTitle}`}
+              style={({ pressed }) => [
+                styles.copyBtn,
+                copied && styles.copyBtnDone,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.copyBtnText}>
+                {copied ? '¡Título copiado! ✓' : 'Copiar título'}
+              </Text>
+            </Pressable>
+
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -167,6 +199,24 @@ const styles = StyleSheet.create({
     fontFamily: fonts.button,
     fontSize: fontSizes.button,
     color: colors.iceWhite,
+  },
+  copyBtn: {
+    minHeight: ergonomics.minTouchSize - 2,
+    backgroundColor: colors.iceWhite,
+    borderWidth: 1,
+    borderColor: colors.oceanBlue,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyBtnDone: {
+    backgroundColor: colors.mintGreen,
+    borderColor: colors.midnightBlue,
+  },
+  copyBtnText: {
+    fontFamily: fonts.button,
+    fontSize: fontSizes.button,
+    color: colors.midnightBlue,
   },
   secondaryBtn: {
     minHeight: ergonomics.minTouchSize,

@@ -129,9 +129,12 @@ function extractProviders(providersPayload, region) {
     }
   }
   const providers = [...byId.values()];
+  const rawLink = typeof regionData.link === 'string' ? regionData.link.trim() : '';
+  const watchLink = rawLink.startsWith('https://www.themoviedb.org/') ? rawLink : null;
   return {
     providers,
     providerIds: providers.map((p) => p.id),
+    watchLink,
   };
 }
 
@@ -190,7 +193,7 @@ async function handleSearch(query, region, type = 'all') {
           tmdbFetch(`/${isMovie ? 'movie' : 'tv'}/${item.id}?language=es-CL`),
           tmdbFetch(`/${isMovie ? 'movie' : 'tv'}/${item.id}/watch/providers`),
         ]);
-        const { providers, providerIds } = extractProviders(providersPayload, region);
+        const { providers, providerIds, watchLink } = extractProviders(providersPayload, region);
 
         if (isMovie) {
           return {
@@ -206,6 +209,7 @@ async function handleSearch(query, region, type = 'all') {
               : null,
             providerIds,
             providers,
+            watchLink,
           };
         }
 
@@ -230,6 +234,7 @@ async function handleSearch(query, region, type = 'all') {
             : null,
           providerIds,
           providers,
+          watchLink,
         };
       } catch {
         return {
@@ -243,6 +248,7 @@ async function handleSearch(query, region, type = 'all') {
           posterUrl: item.poster_path ? `${IMAGE_BASE}${item.poster_path}` : null,
           providerIds: [],
           providers: [],
+          watchLink: null,
         };
       }
     })

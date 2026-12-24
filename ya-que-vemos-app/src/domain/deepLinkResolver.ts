@@ -80,21 +80,28 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     };
   }
 
-  // Level 2: Official series/movie page
+  // Level 2: Official series/movie page (or official TMDB / JustWatch CL watch link)
   if (seriesDeepUrl && isAllowedHttpsUrl(seriesDeepUrl, platform.allowedHosts)) {
+    const trimmedUrl = seriesDeepUrl.trim();
+    const isTmdbWatchLink = trimmedUrl.startsWith('https://www.themoviedb.org/');
     return {
       level: 2,
-      url: seriesDeepUrl.trim(),
+      url: trimmedUrl,
       platformName: platform.name,
-      userNotice: isMovie
-        ? `Abriendo ficha de ${seriesTitle} en ${platform.name}...`
-        : `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
+      userNotice: isTmdbWatchLink
+        ? `Abriendo enlace oficial en Chile (TMDB / JustWatch) para ${seriesTitle} en ${platform.name}...`
+        : isMovie
+          ? `Abriendo ficha de ${seriesTitle} en ${platform.name}...`
+          : `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
     };
   }
 
-  // Level 3: Safe official search fallback
+  // Level 3: Safe official search fallback (supports SPAs without ?q= support)
+  const hasQueryPlaceholder = platform.searchUrlTemplate.includes('{query}');
   const sanitizedQuery = encodeURIComponent(seriesTitle.trim().slice(0, 120));
-  const searchUrl = platform.searchUrlTemplate.replace('{query}', sanitizedQuery);
+  const searchUrl = hasQueryPlaceholder
+    ? platform.searchUrlTemplate.replace('{query}', sanitizedQuery)
+    : platform.searchUrlTemplate;
 
   if (!isAllowedHttpsUrl(searchUrl, platform.allowedHosts)) {
     throw new UnsafeDeepLinkError(
@@ -106,8 +113,10 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     level: 3,
     url: searchUrl,
     platformName: platform.name,
-    userNotice: isMovie
-      ? `Buscando la película ${seriesTitle} en ${platform.name}...`
-      : `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
+    userNotice: !hasQueryPlaceholder
+      ? `Abriendo ${platform.name} · Busca "${seriesTitle}" dentro de la app`
+      : isMovie
+        ? `Buscando la película ${seriesTitle} en ${platform.name}...`
+        : `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
   };
 }

@@ -95,6 +95,48 @@ describe('deepLinkResolver (ADR-02 / INV-03 / RNF-SEC-01)', () => {
     expect(resolved.userNotice).not.toContain('T0');
   });
 
+  it('resolves official TMDB/JustWatch CL watchLink as Level 2 for Mercado Play, Pluto TV and Paramount+', () => {
+    const watchLink = 'https://www.themoviedb.org/movie/12345-demo/watch?locale=CL';
+    for (const id of ['mercado_play', 'pluto_tv', 'paramount'] as const) {
+      const p = SEED_PLATFORMS.find((item) => item.id === id)!;
+      const resolved = resolveDeepLink({
+        platform: p,
+        seriesTitle: 'Transformers',
+        seasonNumber: 0,
+        episodeNumber: 1,
+        mediaType: 'movie',
+        seriesDeepUrl: watchLink,
+      });
+      expect(resolved.level).toBe(2);
+      expect(resolved.url).toBe(watchLink);
+      expect(resolved.userNotice).toContain('TMDB / JustWatch');
+    }
+  });
+
+  it('uses helpful Level 3 notice when a platform search URL has no {query} placeholder', () => {
+    const mercadoPlay = SEED_PLATFORMS.find((item) => item.id === 'mercado_play')!;
+    const plutoTv = SEED_PLATFORMS.find((item) => item.id === 'pluto_tv')!;
+
+    const r1 = resolveDeepLink({
+      platform: mercadoPlay,
+      seriesTitle: 'Naruto',
+      seasonNumber: 1,
+      episodeNumber: 1,
+    });
+    expect(r1.level).toBe(3);
+    expect(r1.url).toBe('https://play.mercadolibre.cl/');
+    expect(r1.userNotice).toContain('Busca "Naruto"');
+
+    const r2 = resolveDeepLink({
+      platform: plutoTv,
+      seriesTitle: 'Naruto',
+      seasonNumber: 1,
+      episodeNumber: 1,
+    });
+    expect(r2.level).toBe(3);
+    expect(r2.url).toBe('https://pluto.tv/latam/search');
+  });
+
   it('throws UnsafeDeepLinkError if platform search template itself is not allowlisted', () => {
     const badPlatform: Platform = {
       ...netflix,

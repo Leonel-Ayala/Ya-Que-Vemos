@@ -10,7 +10,7 @@ import {
 } from './seedData';
 
 const DB_NAME = 'ya_que_vemos.db';
-const CURRENT_SEED_VERSION = '5';
+const CURRENT_SEED_VERSION = '6';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 

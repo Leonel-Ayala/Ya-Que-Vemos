@@ -40,6 +40,7 @@ interface BffSearchResponse {
     posterUrl: string | null;
     providerIds: number[];
     providers?: BffProvider[];
+    watchLink?: string | null;
   }>;
 }
 
@@ -130,6 +131,13 @@ export async function searchTmdbViaBff(
         ? item.providers
         : (item.providerIds ?? []).map((id) => ({ id, name: undefined }));
 
+    const WATCH_LINK_PLATFORMS = new Set(['paramount', 'mercado_play', 'pluto_tv']);
+    const safeWatchLink =
+      typeof item.watchLink === 'string' &&
+      item.watchLink.startsWith('https://www.themoviedb.org/')
+        ? item.watchLink
+        : null;
+
     const seenPlatforms = new Set<string>();
     const availability: SeriesPlatformAvailabilityRow[] = [];
     for (const provider of providerEntries) {
@@ -141,7 +149,7 @@ export async function searchTmdbViaBff(
           platformId,
           region,
           isAvailable: true,
-          seriesDeepUrl: null,
+          seriesDeepUrl: WATCH_LINK_PLATFORMS.has(platformId) ? safeWatchLink : null,
           verifiedAt: now,
         });
       }
