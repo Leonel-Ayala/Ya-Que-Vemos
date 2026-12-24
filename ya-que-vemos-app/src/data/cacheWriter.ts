@@ -36,14 +36,17 @@ export async function cacheRemoteSeriesBatch(
 
       await db.runAsync(
         `INSERT INTO series
-         (id, title, normalized_title, genres, total_seasons, synopsis_short, avg_episode_min, poster_url, source, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (id, title, normalized_title, genres, total_seasons, synopsis_short, avg_episode_min, poster_url, media_type, source, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            title = excluded.title,
            normalized_title = excluded.normalized_title,
            genres = excluded.genres,
+           total_seasons = CASE WHEN excluded.media_type = 'movie' THEN 0 ELSE excluded.total_seasons END,
            synopsis_short = excluded.synopsis_short,
+           avg_episode_min = CASE WHEN excluded.media_type = 'movie' THEN excluded.avg_episode_min ELSE series.avg_episode_min END,
            poster_url = COALESCE(excluded.poster_url, series.poster_url),
+           media_type = excluded.media_type,
            source = excluded.source,
            updated_at = excluded.updated_at;`,
         series.id,
@@ -54,9 +57,31 @@ export async function cacheRemoteSeriesBatch(
         series.synopsisShort,
         series.avgEpisodeMin,
         series.posterUrl,
+        series.mediaType,
         series.source,
         series.updatedAt
       );
+
+      // Movies have a single synthetic season/episode row so time-filter, detail & watchlist work uniformly offline.
+      if (series.mediaType === 'movie') {
+        const seasonId = `${series.id}-s0`;
+        const episodeId = `${seasonId}-e1`;
+        await db.runAsync(
+          `INSERT OR REPLACE INTO seasons (id, series_id, season_number, title)
+           VALUES (?, ?, 0, 'Película');`,
+          seasonId,
+          series.id
+        );
+        await db.runAsync(
+          `INSERT OR REPLACE INTO episodes (id, season_id, episode_number, title, duration_min, synopsis)
+           VALUES (?, ?, 1, ?, ?, ?);`,
+          episodeId,
+          seasonId,
+          series.title,
+          series.avgEpisodeMin > 0 ? series.avgEpisodeMin : 100,
+          series.synopsisShort
+        );
+      }
 
       for (const a of availability) {
         await db.runAsync(

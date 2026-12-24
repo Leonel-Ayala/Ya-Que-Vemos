@@ -12,7 +12,13 @@ import { FeedbackBanner } from '../../src/components/FeedbackBanner';
 import { PlatformSelector } from '../../src/components/PlatformSelector';
 import { SeriesPoster } from '../../src/components/SeriesPoster';
 import { catalogRepository } from '../../src/data/hybridCatalogRepository';
-import type { PlatformAvailabilityItem, Series } from '../../src/domain/types';
+import type { MediaType, PlatformAvailabilityItem, Series } from '../../src/domain/types';
+
+const MEDIA_BADGES: Record<MediaType, { label: string; bg: string }> = {
+  series: { label: 'Serie', bg: '#94EBFF' },
+  anime: { label: 'Anime', bg: '#BDB2FF' },
+  movie: { label: 'Película', bg: '#FDE047' },
+};
 import { colors, fonts, fontSizes, radii, spacing } from '../../src/theme/tokens';
 
 export default function SeriesDetailScreen() {
@@ -60,11 +66,13 @@ export default function SeriesDetailScreen() {
   };
 
   const hasAnyAvailable = platforms.some((p) => p.status === 'available');
+  const isMovie = series?.mediaType === 'movie';
+  const badge = series ? MEDIA_BADGES[series.mediaType] : null;
 
   return (
     <View style={styles.screen}>
       <AppHeader
-        title="Ficha de Serie"
+        title={isMovie ? 'Ficha de Película' : 'Ficha de Serie'}
         showBack
         onProfilePress={() => router.push('/watchlist')}
       />
@@ -89,16 +97,22 @@ export default function SeriesDetailScreen() {
                 size="lg"
               />
 
+              {badge ? (
+                <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
+                  <Text style={styles.typeBadgeText}>{badge.label}</Text>
+                </View>
+              ) : null}
+
               <Text style={styles.title}>{series.title}</Text>
               <Text style={styles.meta}>{series.genres}</Text>
               <Text style={styles.meta}>
-                {series.source === 'seed'
-                  ? `${series.totalSeasons} ${
-                      series.totalSeasons === 1 ? 'Temporada' : 'Temporadas'
-                    } • ~${series.avgEpisodeMin} min/cap`
-                  : `~${series.avgEpisodeMin} min/cap • Fuente: ${
-                      series.source === 'tmdb' ? 'TMDB' : 'TVmaze'
-                    }`}
+                {isMovie
+                  ? `Duración: ${series.avgEpisodeMin} min`
+                  : series.source === 'seed' || series.source === 'tmdb'
+                    ? `${series.totalSeasons} ${
+                        series.totalSeasons === 1 ? 'Temporada' : 'Temporadas'
+                      } • ~${series.avgEpisodeMin} min/cap`
+                    : `~${series.avgEpisodeMin} min/cap • Fuente: TVmaze`}
               </Text>
               <Text style={styles.synopsis}>{series.synopsisShort}</Text>
             </View>
@@ -146,6 +160,19 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     alignItems: 'center',
     gap: 6,
+  },
+  typeBadge: {
+    marginTop: spacing.xs,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+  },
+  typeBadgeText: {
+    fontFamily: fonts.label,
+    fontSize: 12,
+    color: colors.midnightBlue,
   },
   title: {
     fontFamily: fonts.titleBold,

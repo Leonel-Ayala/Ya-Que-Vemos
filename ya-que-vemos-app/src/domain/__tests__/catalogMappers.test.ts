@@ -1,18 +1,21 @@
 import { SEED_PLATFORMS } from '../../data/seedData';
 import {
+  detectMediaTypeFromTvmaze,
   mapTmdbProviderIdToPlatformId,
+  mapTmdbProviderToPlatformId,
   mapTvmazeChannelToPlatformId,
   mergeCatalogResults,
   stripHtmlTags,
   translateGenres,
 } from '../catalogMappers';
 import { buildPlatformMatrix } from '../platformAvailability';
-import type { SeriesSearchResult } from '../types';
+import type { MediaType, SeriesSearchResult } from '../types';
 
 function makeResult(
   id: string,
   title: string,
-  source: 'seed' | 'tvmaze' | 'tmdb'
+  source: 'seed' | 'tvmaze' | 'tmdb',
+  mediaType: MediaType = 'series'
 ): SeriesSearchResult {
   return {
     series: {
@@ -20,10 +23,11 @@ function makeResult(
       title,
       normalizedTitle: title.toLowerCase(),
       genres: 'Drama',
-      totalSeasons: 1,
+      totalSeasons: mediaType === 'movie' ? 0 : 1,
       synopsisShort: '',
-      avgEpisodeMin: 45,
+      avgEpisodeMin: mediaType === 'movie' ? 120 : 45,
       posterUrl: null,
+      mediaType,
       source,
       updatedAt: 1,
     },
@@ -31,7 +35,7 @@ function makeResult(
   };
 }
 
-describe('catalogMappers (Corte Vertical 3)', () => {
+describe('catalogMappers (Multi-content + Robust CL Providers)', () => {
   it('strips HTML tags and decodes common entities', () => {
     expect(stripHtmlTags('<p>A &amp; B &quot;test&quot;&nbsp;<b>bold</b></p>')).toBe(
       'A & B "test" bold'
@@ -43,7 +47,14 @@ describe('catalogMappers (Corte Vertical 3)', () => {
     expect(translateGenres(['Science-Fiction', 'Thriller', 'Drama'])).toBe(
       'Ciencia Ficción • Thriller'
     );
+    expect(translateGenres(['Animation', 'Fantasy'])).toBe('Animación • Fantasía');
     expect(translateGenres([])).toBe('Serie');
+  });
+
+  it('detects anime vs series from TVmaze metadata', () => {
+    expect(detectMediaTypeFromTvmaze('Animation', ['Anime', 'Action'], 'Japanese')).toBe('anime');
+    expect(detectMediaTypeFromTvmaze('Animation', ['Fantasy'], 'Japanese')).toBe('anime');
+    expect(detectMediaTypeFromTvmaze('Scripted', ['Drama'], 'English')).toBe('series');
   });
 
   it('maps TVmaze channels to supported PlatformIds', () => {
@@ -60,33 +71,46 @@ describe('catalogMappers (Corte Vertical 3)', () => {
     expect(mapTvmazeChannelToPlatformId('CBS')).toBeNull();
   });
 
-  it('maps official TMDB provider IDs to PlatformIds', () => {
+  it('maps official & variant TMDB provider IDs and falls back to provider name', () => {
     expect(mapTmdbProviderIdToPlatformId(8)).toBe('netflix');
+    expect(mapTmdbProviderIdToPlatformId(1796)).toBe('netflix');
     expect(mapTmdbProviderIdToPlatformId(119)).toBe('prime');
+    expect(mapTmdbProviderIdToPlatformId(2100)).toBe('prime');
     expect(mapTmdbProviderIdToPlatformId(337)).toBe('disney');
     expect(mapTmdbProviderIdToPlatformId(1899)).toBe('max');
     expect(mapTmdbProviderIdToPlatformId(384)).toBe('max');
+    expect(mapTmdbProviderIdToPlatformId(1825)).toBe('max');
     expect(mapTmdbProviderIdToPlatformId(283)).toBe('crunchyroll');
+    expect(mapTmdbProviderIdToPlatformId(1968)).toBe('crunchyroll');
     expect(mapTmdbProviderIdToPlatformId(531)).toBe('paramount');
+    expect(mapTmdbProviderIdToPlatformId(582)).toBe('paramount');
     expect(mapTmdbProviderIdToPlatformId(2064)).toBe('mercado_play');
     expect(mapTmdbProviderIdToPlatformId(300)).toBe('pluto_tv');
     expect(mapTmdbProviderIdToPlatformId(99999)).toBeNull();
+
+    // Name fallback catches unknown regional variant IDs
+    expect(mapTmdbProviderToPlatformId(99901, 'Netflix Standard with Ads')).toBe('netflix');
+    expect(mapTmdbProviderToPlatformId(99902, 'Max Amazon Channel')).toBe('max');
+    expect(mapTmdbProviderToPlatformId(99903, 'Mercado Play')).toBe('mercado_play');
+    expect(mapTmdbProviderToPlatformId(99904, 'Pluto TV')).toBe('pluto_tv');
+    expect(mapTmdbProviderToPlatformId(99905, 'Canal Desconocido')).toBeNull();
   });
 
-  it('deduplicates merged results prioritizing seed > tmdb > tvmaze', () => {
+  it('deduplicates merged results by (mediaType, normalizedTitle) prioritizing seed > tmdb > tvmaze', () => {
     const merged = mergeCatalogResults(
-      [makeResult('dark', 'Dark', 'seed')],
+      [makeResult('dark', 'Dark', 'seed', 'series')],
       [
-        makeResult('tvmaze:17861', 'Dark', 'tvmaze'),
-        makeResult('tvmaze:99', 'Fallout', 'tvmaze'),
-        makeResult('tmdb:99', 'Fallout', 'tmdb'),
+        makeResult('tvmaze:17861', 'Dark', 'tvmaze', 'series'),
+        makeResult('tmdb:movie:500', 'Dark', 'tmdb', 'movie'),
+        makeResult('tvmaze:99', 'Fallout', 'tvmaze', 'series'),
+        makeResult('tmdb:tv:99', 'Fallout', 'tmdb', 'series'),
       ]
     );
 
-    expect(merged).toHaveLength(2);
+    expect(merged).toHaveLength(3);
     expect(merged[0].series.id).toBe('dark');
     expect(merged[0].series.source).toBe('seed');
-    expect(merged[1].series.id).toBe('tmdb:99');
-    expect(merged[1].series.source).toBe('tmdb');
+    expect(merged.some((m) => m.series.id === 'tmdb:movie:500')).toBe(true);
+    expect(merged.some((m) => m.series.id === 'tmdb:tv:99')).toBe(true);
   });
 });

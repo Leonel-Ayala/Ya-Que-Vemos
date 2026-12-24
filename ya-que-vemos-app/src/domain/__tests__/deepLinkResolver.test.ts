@@ -80,6 +80,21 @@ describe('deepLinkResolver (ADR-02 / INV-03 / RNF-SEC-01)', () => {
     expect(isAllowedHttpsUrl('https://www.netflix.com/watch/80114790', netflix.allowedHosts)).toBe(true);
   });
 
+  it('uses movie-friendly notice copy without season/episode tags for movies', () => {
+    const resolved = resolveDeepLink({
+      platform: netflix,
+      seriesTitle: 'El viaje de Chihiro',
+      seasonNumber: 0,
+      episodeNumber: 1,
+      mediaType: 'movie',
+      seriesDeepUrl: 'https://www.netflix.com/title/60023642',
+    });
+
+    expect(resolved.level).toBe(2);
+    expect(resolved.userNotice).toBe('Abriendo ficha de El viaje de Chihiro en Netflix...');
+    expect(resolved.userNotice).not.toContain('T0');
+  });
+
   it('throws UnsafeDeepLinkError if platform search template itself is not allowlisted', () => {
     const badPlatform: Platform = {
       ...netflix,

@@ -5,6 +5,7 @@ import { colors, ergonomics, fonts, fontSizes, radii, spacing } from '../theme/t
 
 interface EpisodeRowProps {
   episode: EpisodeWithFit;
+  isMovie?: boolean;
   onPress: (episode: EpisodeWithFit) => void;
 }
 
@@ -13,8 +14,10 @@ interface EpisodeRowProps {
  * - Fits available time: Mint Green (#7DD3A5), solid border #033349, play indicator (▶).
  * - Exceeds available time: Coral (#FF8FA3), dashed border #033349, no ▶.
  */
-export function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
-  const label = `Cap ${episode.episodeNumber} • ${episode.durationMin} min`;
+export function EpisodeRow({ episode, isMovie = false, onPress }: EpisodeRowProps) {
+  const label = isMovie
+    ? `Película • ${episode.durationMin} min`
+    : `Cap ${episode.episodeNumber} • ${episode.durationMin} min`;
   const a11yStatus = episode.fits ? 'cabe completo en tu tiempo' : 'excede tu tiempo disponible';
 
   return (

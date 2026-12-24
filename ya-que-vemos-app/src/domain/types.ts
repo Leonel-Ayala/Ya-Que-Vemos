@@ -10,6 +10,8 @@ export type PlatformId =
 
 export type PlatformTier = 'subscription' | 'free';
 
+export type MediaType = 'series' | 'anime' | 'movie';
+
 export interface Platform {
   id: PlatformId;
   name: string;
@@ -28,6 +30,7 @@ export interface Series {
   synopsisShort: string;
   avgEpisodeMin: number;
   posterUrl: string | null;
+  mediaType: MediaType;
   source: 'seed' | 'tvmaze' | 'tmdb';
   updatedAt: number;
 }
@@ -112,6 +115,7 @@ export interface WatchlistItem {
   seriesId: string;
   seriesTitle: string;
   posterUrl: string | null;
+  mediaType: MediaType;
   genres: string;
   episodeId: string | null;
   seasonNumber: number | null;

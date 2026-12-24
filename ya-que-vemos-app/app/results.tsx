@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,7 +13,11 @@ import { AppHeader } from '../src/components/AppHeader';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
 import { catalogRepository } from '../src/data/hybridCatalogRepository';
-import type { SearchExecutionMeta, SeriesSearchResult } from '../src/domain/types';
+import type {
+  MediaType,
+  SearchExecutionMeta,
+  SeriesSearchResult,
+} from '../src/domain/types';
 import {
   colors,
   ergonomics,
@@ -24,10 +28,25 @@ import {
   spacing,
 } from '../src/theme/tokens';
 
+type MediaFilter = 'all' | MediaType;
+
+const MEDIA_FILTERS: Array<{ key: MediaFilter; label: string }> = [
+  { key: 'all', label: 'Todo' },
+  { key: 'series', label: 'Series' },
+  { key: 'anime', label: 'Anime' },
+  { key: 'movie', label: 'Películas' },
+];
+
+const MEDIA_BADGE_STYLES: Record<MediaType, { label: string; bg: string }> = {
+  series: { label: 'Serie', bg: colors.lightCyan },
+  anime: { label: 'Anime', bg: colors.softLilac },
+  movie: { label: 'Película', bg: colors.sandYellow },
+};
+
 /**
- * Progressive Disclosure UX:
+ * Progressive Disclosure UX + Multi-Content Filter (Series / Anime / Películas):
  * Results stay clean and scannable with a compact summary of available platforms.
- * Tapping a series opens app/series/[id].tsx showing ALL 8 platforms (enabled + disabled).
+ * Tapping an item opens app/series/[id].tsx showing ALL 8 platforms (enabled + disabled).
  */
 export default function ResultsScreen() {
   const router = useRouter();
@@ -35,6 +54,7 @@ export default function ResultsScreen() {
   const initialQuery = typeof params.q === 'string' ? params.q : '';
 
   const [query, setQuery] = useState(initialQuery);
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [results, setResults] = useState<SeriesSearchResult[]>([]);
   const [meta, setMeta] = useState<SearchExecutionMeta>({
     mode: 'local',
@@ -64,6 +84,13 @@ export default function ResultsScreen() {
     };
   }, [query]);
 
+  const filteredResults = useMemo(() => {
+    if (mediaFilter === 'all') {
+      return results;
+    }
+    return results.filter((entry) => entry.series.mediaType === mediaFilter);
+  }, [results, mediaFilter]);
+
   return (
     <View style={styles.screen}>
       <AppHeader
@@ -80,11 +107,11 @@ export default function ResultsScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Ya, ¿qué buscamos?..."
+            placeholder="Series, anime o películas..."
             placeholderTextColor={colors.midnightBlue}
             returnKeyType="search"
             autoCorrect={false}
-            accessibilityLabel="Editar búsqueda de series"
+            accessibilityLabel="Buscar series, anime o películas"
             style={styles.searchInput}
           />
           {query.length > 0 ? (
@@ -99,40 +126,82 @@ export default function ResultsScreen() {
           ) : null}
         </View>
 
+        <View style={styles.filterRow}>
+          {MEDIA_FILTERS.map((chip) => {
+            const active = mediaFilter === chip.key;
+            return (
+              <Pressable
+                key={chip.key}
+                onPress={() => setMediaFilter(chip.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  active ? styles.filterChipActive : styles.filterChipIdle,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    active ? styles.filterChipTextActive : styles.filterChipTextIdle,
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {loading ? (
           <View style={styles.centerState}>
             <ActivityIndicator size="small" color={colors.oceanBlue} />
             <Text style={styles.helperText}>
               {query.trim().length >= 2
-                ? 'Buscando en catálogo local y en vivo...'
+                ? 'Buscando series, anime y películas...'
                 : 'Cargando catálogo local...'}
             </Text>
           </View>
-        ) : results.length === 0 ? (
+        ) : filteredResults.length === 0 ? (
           <View style={styles.emptyState}>
             <FeedbackBanner
               variant="coral"
               message="No se hallaron coincidencias..."
               detail={
-                meta.mode === 'offline-fallback'
-                  ? `Sin conexión. No encontramos "${query.trim()}" en tu catálogo local ni caché.`
-                  : `No encontramos títulos para "${query.trim()}".`
+                results.length > 0
+                  ? 'Hay resultados en otras categorías. Toca "Todo" para verlos.'
+                  : meta.mode === 'offline-fallback'
+                    ? `Sin conexión. No encontramos "${query.trim()}" en tu catálogo local ni caché.`
+                    : `No encontramos títulos para "${query.trim()}".`
               }
             />
             <Pressable
-              onPress={() => setQuery('')}
+              onPress={() => {
+                if (results.length > 0) {
+                  setMediaFilter('all');
+                } else {
+                  setQuery('');
+                }
+              }}
               accessibilityRole="button"
               style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
             >
-              <Text style={styles.resetButtonText}>Ver todas las series locales</Text>
+              <Text style={styles.resetButtonText}>
+                {results.length > 0
+                  ? 'Mostrar todas las categorías'
+                  : 'Ver todo el catálogo local'}
+              </Text>
             </Pressable>
           </View>
         ) : (
           <View style={styles.list}>
             <View style={styles.metaHeader}>
               <Text style={styles.countLabel}>
-                {`${results.length} ${
-                  results.length === 1 ? 'serie encontrada' : 'series encontradas'
+                {`${filteredResults.length} ${
+                  filteredResults.length === 1
+                    ? 'título encontrado'
+                    : 'títulos encontrados'
                 } • Región Chile (CL)`}
               </Text>
               {meta.attribution ? (
@@ -140,8 +209,11 @@ export default function ResultsScreen() {
               ) : null}
             </View>
 
-            {results.map(({ series, platforms }) => {
+            {filteredResults.map(({ series, platforms }) => {
               const available = platforms.filter((p) => p.status === 'available');
+              const typeBadge = MEDIA_BADGE_STYLES[series.mediaType];
+              const isMovie = series.mediaType === 'movie';
+
               return (
                 <Pressable
                   key={series.id}
@@ -163,6 +235,18 @@ export default function ResultsScreen() {
                       size="sm"
                     />
                     <View style={styles.seriesInfo}>
+                      <View style={styles.typeRow}>
+                        <View style={[styles.typeBadge, { backgroundColor: typeBadge.bg }]}>
+                          <Text style={styles.typeBadgeText}>{typeBadge.label}</Text>
+                        </View>
+                        <Text style={styles.sourceText}>
+                          {series.source === 'tmdb'
+                            ? 'TMDB'
+                            : series.source === 'tvmaze'
+                              ? 'TVmaze'
+                              : 'Local'}
+                        </Text>
+                      </View>
                       <Text style={styles.seriesTitle} numberOfLines={2}>
                         {series.title}
                       </Text>
@@ -170,13 +254,13 @@ export default function ResultsScreen() {
                         {series.genres}
                       </Text>
                       <Text style={styles.seriesMeta}>
-                        {series.source === 'seed'
-                          ? `${series.totalSeasons} ${
-                              series.totalSeasons === 1 ? 'Temporada' : 'Temporadas'
-                            }`
-                          : `~${series.avgEpisodeMin} min/cap • ${
-                              series.source === 'tmdb' ? 'TMDB' : 'TVmaze'
-                            }`}
+                        {isMovie
+                          ? `Duración: ${series.avgEpisodeMin} min`
+                          : series.source === 'seed' || series.source === 'tmdb'
+                            ? `${series.totalSeasons} ${
+                                series.totalSeasons === 1 ? 'Temporada' : 'Temporadas'
+                              } • ~${series.avgEpisodeMin} min/cap`
+                            : `~${series.avgEpisodeMin} min/cap`}
                       </Text>
                       <Text style={styles.synopsis} numberOfLines={3}>
                         {series.synopsisShort}
@@ -257,6 +341,37 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.label + 1,
     color: colors.midnightBlue,
   },
+  filterRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+  filterChip: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    backgroundColor: colors.oceanBlue,
+    borderColor: colors.oceanBlue,
+  },
+  filterChipIdle: {
+    backgroundColor: colors.iceWhite,
+    borderColor: colors.midnightBlue,
+  },
+  filterChipText: {
+    fontSize: 12,
+  },
+  filterChipTextActive: {
+    fontFamily: fonts.titleSemiBold,
+    color: colors.iceWhite,
+  },
+  filterChipTextIdle: {
+    fontFamily: fonts.label,
+    color: colors.midnightBlue,
+  },
   centerState: {
     paddingVertical: spacing.xl,
     alignItems: 'center',
@@ -323,9 +438,32 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  typeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  typeBadge: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderWidth: 0.75,
+    borderColor: colors.midnightBlue,
+  },
+  typeBadgeText: {
+    fontFamily: fonts.label,
+    fontSize: 10,
+    color: colors.midnightBlue,
+  },
+  sourceText: {
+    fontFamily: fonts.label,
+    fontSize: 10,
+    color: colors.mutedText,
+  },
   seriesTitle: {
     fontFamily: fonts.titleSemiBold,
-    fontSize: 19,
+    fontSize: 18,
     color: colors.oceanBlue,
   },
   seriesMeta: {

@@ -124,7 +124,11 @@ export default function WatchlistScreen() {
                     <Text style={styles.title} numberOfLines={2}>
                       {item.seriesTitle}
                     </Text>
-                    {item.seasonNumber && item.episodeNumber ? (
+                    {item.mediaType === 'movie' ? (
+                      <Text style={styles.epMeta}>
+                        {`Película${item.durationMin ? ` • ${item.durationMin} min` : ''}`}
+                      </Text>
+                    ) : item.seasonNumber && item.episodeNumber ? (
                       <Text style={styles.epMeta}>
                         {`Temporada ${item.seasonNumber} • Cap ${item.episodeNumber}${
                           item.durationMin ? ` (${item.durationMin} min)` : ''

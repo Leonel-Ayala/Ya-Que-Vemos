@@ -1,8 +1,9 @@
-import type { PlatformId, SeriesSearchResult } from './types';
+import type { MediaType, PlatformId, SeriesSearchResult } from './types';
 
 const GENRE_ES_MAP: Record<string, string> = {
   'science-fiction': 'Ciencia Ficción',
   'sci-fi': 'Ciencia Ficción',
+  'science fiction': 'Ciencia Ficción',
   crime: 'Crimen',
   comedy: 'Comedia',
   action: 'Acción',
@@ -15,6 +16,7 @@ const GENRE_ES_MAP: Record<string, string> = {
   drama: 'Drama',
   romance: 'Romance',
   anime: 'Anime',
+  animation: 'Animación',
   family: 'Familia',
   history: 'Historia',
   war: 'Bélica',
@@ -62,6 +64,24 @@ export function translateGenres(genres: string[] | null | undefined): string {
   return translated.length > 0 ? translated.join(' • ') : 'Serie';
 }
 
+export function detectMediaTypeFromTvmaze(
+  type?: string | null,
+  genres?: string[] | null,
+  language?: string | null
+): MediaType {
+  const normalizedGenres = (genres ?? []).map((g) => g.trim().toLowerCase());
+  if (normalizedGenres.includes('anime')) {
+    return 'anime';
+  }
+  if (
+    type?.toLowerCase() === 'animation' &&
+    language?.toLowerCase() === 'japanese'
+  ) {
+    return 'anime';
+  }
+  return 'series';
+}
+
 export function mapTvmazeChannelToPlatformId(
   channelName: string | null | undefined
 ): PlatformId | null {
@@ -69,34 +89,46 @@ export function mapTvmazeChannelToPlatformId(
     return null;
   }
   const n = channelName.toLowerCase();
+  // Check specific services before "amazon" so "* Amazon Channel" maps to its true service.
   if (n.includes('netflix')) return 'netflix';
-  if (n.includes('prime video') || n.includes('amazon')) return 'prime';
   if (n.includes('disney') || n.includes('star+') || n.includes('hulu')) return 'disney';
-  if (n.includes('max') || n.includes('hbo')) return 'max';
   if (n.includes('crunchyroll')) return 'crunchyroll';
   if (n.includes('paramount')) return 'paramount';
   if (n.includes('mercado play')) return 'mercado_play';
   if (n.includes('pluto')) return 'pluto_tv';
+  if (n.includes('hbo') || /\bmax\b/.test(n)) return 'max';
+  if (n.includes('prime video') || n.includes('amazon')) return 'prime';
   return null;
 }
 
 /**
- * Official TMDB watch/provider IDs (flatrate in Chile / LATAM).
+ * Official TMDB watch/provider IDs (including ad-supported & Amazon Channel variants in LATAM/CL).
  */
 export function mapTmdbProviderIdToPlatformId(providerId: number): PlatformId | null {
   switch (providerId) {
     case 8:
+    case 1796: // Netflix Standard with Ads
       return 'netflix';
     case 119:
+    case 9:
+    case 10:
+    case 2100: // Amazon Prime Video with Ads
       return 'prime';
     case 337:
+    case 390:
       return 'disney';
     case 1899:
     case 384:
+    case 1825: // Max Amazon Channel
+    case 2472: // HBO Max
       return 'max';
     case 283:
+    case 1968: // Crunchyroll Amazon Channel
       return 'crunchyroll';
     case 531:
+    case 582: // Paramount+ Amazon Channel
+    case 1853:
+    case 2303:
       return 'paramount';
     case 2064:
       return 'mercado_play';
@@ -108,33 +140,48 @@ export function mapTmdbProviderIdToPlatformId(providerId: number): PlatformId | 
 }
 
 /**
- * Merges local and remote catalog results without duplicates (by normalizedTitle).
+ * Resolves a TMDB provider using known numeric IDs first, falling back to name matching
+ * so regional variants ("Netflix Standard with Ads", "Mercado Play", etc.) are caught.
+ */
+export function mapTmdbProviderToPlatformId(
+  providerId: number,
+  providerName?: string | null
+): PlatformId | null {
+  const byId = mapTmdbProviderIdToPlatformId(providerId);
+  if (byId) {
+    return byId;
+  }
+  return mapTvmazeChannelToPlatformId(providerName);
+}
+
+/**
+ * Merges local and remote catalog results without duplicates (by normalizedTitle + mediaType).
  * Priority order: seed (Spanish curated + L1 links) > tmdb > tvmaze.
  */
 export function mergeCatalogResults(
   local: SeriesSearchResult[],
   remote: SeriesSearchResult[]
 ): SeriesSearchResult[] {
-  const byTitle = new Map<string, SeriesSearchResult>();
+  const byKey = new Map<string, SeriesSearchResult>();
 
   const consider = (entry: SeriesSearchResult) => {
-    const key = entry.series.normalizedTitle;
-    const existing = byTitle.get(key);
+    const key = `${entry.series.mediaType}:${entry.series.normalizedTitle}`;
+    const existing = byKey.get(key);
     if (!existing) {
-      byTitle.set(key, entry);
+      byKey.set(key, entry);
       return;
     }
     const existingRank = SOURCE_PRIORITY[existing.series.source];
     const incomingRank = SOURCE_PRIORITY[entry.series.source];
     if (incomingRank > existingRank) {
-      byTitle.set(key, entry);
+      byKey.set(key, entry);
     }
   };
 
   for (const item of local) consider(item);
   for (const item of remote) consider(item);
 
-  return [...byTitle.values()].sort((a, b) => {
+  return [...byKey.values()].sort((a, b) => {
     const rankDiff = SOURCE_PRIORITY[b.series.source] - SOURCE_PRIORITY[a.series.source];
     if (rankDiff !== 0) return rankDiff;
     return a.series.title.localeCompare(b.series.title, 'es');

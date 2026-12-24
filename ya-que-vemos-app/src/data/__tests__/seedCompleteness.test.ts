@@ -14,19 +14,27 @@ const EXPECTED_EPISODE_COUNTS: Record<string, number[]> = {
   'the-bear': [8, 10, 10],
   'the-last-of-us': [9, 7],
   frieren: [28],
+  'el-viaje-de-chihiro': [1],
+  'spider-man-into-the-spider-verse': [1],
 };
 
-describe('seedData completeness (all seasons and episodes)', () => {
-  it('matches totalSeasons and expected episode counts per season for every series', () => {
-    for (const series of SEED_SERIES) {
-      const seasons = SEED_SEASONS.filter((s) => s.seriesId === series.id).sort(
+describe('seedData completeness (series, anime and movies)', () => {
+  it('matches expected seasons/episode counts for every seeded title', () => {
+    for (const item of SEED_SERIES) {
+      const seasons = SEED_SEASONS.filter((s) => s.seriesId === item.id).sort(
         (a, b) => a.seasonNumber - b.seasonNumber
       );
-      const expected = EXPECTED_EPISODE_COUNTS[series.id];
+      const expected = EXPECTED_EPISODE_COUNTS[item.id];
 
       expect(expected).toBeDefined();
-      expect(seasons).toHaveLength(series.totalSeasons);
       expect(seasons).toHaveLength(expected.length);
+
+      if (item.mediaType === 'movie') {
+        expect(item.totalSeasons).toBe(0);
+        expect(seasons[0].seasonNumber).toBe(0);
+      } else {
+        expect(seasons).toHaveLength(item.totalSeasons);
+      }
 
       seasons.forEach((season, idx) => {
         const eps = SEED_EPISODES.filter((e) => e.seasonId === season.id);
@@ -36,8 +44,9 @@ describe('seedData completeness (all seasons and episodes)', () => {
   });
 
   it('has valid positive durations, sequential numbers, and non-empty synopses', () => {
-    expect(SEED_SEASONS).toHaveLength(24);
-    expect(SEED_EPISODES).toHaveLength(228);
+    expect(SEED_SERIES).toHaveLength(9);
+    expect(SEED_SEASONS).toHaveLength(26);
+    expect(SEED_EPISODES).toHaveLength(230);
 
     for (const ep of SEED_EPISODES) {
       expect(ep.durationMin).toBeGreaterThan(0);
@@ -47,9 +56,9 @@ describe('seedData completeness (all seasons and episodes)', () => {
     }
   });
 
-  it('includes valid HTTPS poster URLs for all series and L1 links for Dark T1 Cap 1-4', () => {
-    for (const series of SEED_SERIES) {
-      expect(isSafePosterUrl(series.posterUrl)).toBe(true);
+  it('includes valid HTTPS poster URLs for all titles and L1 links for Dark T1 Cap 1-4', () => {
+    for (const item of SEED_SERIES) {
+      expect(isSafePosterUrl(item.posterUrl)).toBe(true);
     }
 
     const darkT1Ids = ['dark-s1-e1', 'dark-s1-e2', 'dark-s1-e3', 'dark-s1-e4'];

@@ -1,4 +1,4 @@
-import type { Platform, ResolvedDeepLink } from './types';
+import type { MediaType, Platform, ResolvedDeepLink } from './types';
 
 export class UnsafeDeepLinkError extends Error {
   constructor(message: string) {
@@ -12,6 +12,7 @@ export interface ResolveDeepLinkParams {
   seriesTitle: string;
   seasonNumber: number;
   episodeNumber: number;
+  mediaType?: MediaType;
   episodeDeepUrl?: string | null;
   isEpisodeUrlVerified?: boolean;
   seriesDeepUrl?: string | null;
@@ -54,11 +55,13 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     seriesTitle,
     seasonNumber,
     episodeNumber,
+    mediaType = 'series',
     episodeDeepUrl,
     isEpisodeUrlVerified = false,
     seriesDeepUrl,
   } = params;
 
+  const isMovie = mediaType === 'movie';
   const epTag = `T${seasonNumber} Cap. ${episodeNumber}`;
 
   // Level 1: Exact verified episode deep link
@@ -71,17 +74,21 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
       level: 1,
       url: episodeDeepUrl.trim(),
       platformName: platform.name,
-      userNotice: `Abriendo ${seriesTitle} (${epTag}) en ${platform.name}...`,
+      userNotice: isMovie
+        ? `Abriendo ${seriesTitle} en ${platform.name}...`
+        : `Abriendo ${seriesTitle} (${epTag}) en ${platform.name}...`,
     };
   }
 
-  // Level 2: Official series page
+  // Level 2: Official series/movie page
   if (seriesDeepUrl && isAllowedHttpsUrl(seriesDeepUrl, platform.allowedHosts)) {
     return {
       level: 2,
       url: seriesDeepUrl.trim(),
       platformName: platform.name,
-      userNotice: `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
+      userNotice: isMovie
+        ? `Abriendo ficha de ${seriesTitle} en ${platform.name}...`
+        : `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
     };
   }
 
@@ -99,6 +106,8 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     level: 3,
     url: searchUrl,
     platformName: platform.name,
-    userNotice: `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
+    userNotice: isMovie
+      ? `Buscando la película ${seriesTitle} en ${platform.name}...`
+      : `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
   };
 }
