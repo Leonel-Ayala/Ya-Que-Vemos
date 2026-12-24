@@ -94,7 +94,7 @@ export function mapTvmazeChannelToPlatformId(
   if (n.includes('disney') || n.includes('star+') || n.includes('hulu')) return 'disney';
   if (n.includes('crunchyroll')) return 'crunchyroll';
   if (n.includes('paramount')) return 'paramount';
-  if (n.includes('mercado play')) return 'mercado_play';
+  if (n.includes('mercado play') || n.includes('mercado libre')) return 'mercado_play';
   if (n.includes('pluto')) return 'pluto_tv';
   if (n.includes('hbo') || /\bmax\b/.test(n)) return 'max';
   if (n.includes('prime video') || n.includes('amazon')) return 'prime';
@@ -157,33 +157,40 @@ export function mapTmdbProviderToPlatformId(
 /**
  * Merges local and remote catalog results without duplicates (by normalizedTitle + mediaType).
  * Priority order: seed (Spanish curated + L1 links) > tmdb > tvmaze.
+ * For equal priority, the first fresh remote result replaces a stale local cache entry,
+ * without letting a lower-ranked duplicate inside remote overwrite it.
  */
 export function mergeCatalogResults(
   local: SeriesSearchResult[],
   remote: SeriesSearchResult[]
 ): SeriesSearchResult[] {
-  const byKey = new Map<string, SeriesSearchResult>();
+  const byKey = new Map<string, { item: SeriesSearchResult; fromRemote: boolean }>();
 
-  const consider = (entry: SeriesSearchResult) => {
+  const consider = (entry: SeriesSearchResult, fromRemote: boolean) => {
     const key = `${entry.series.mediaType}:${entry.series.normalizedTitle}`;
     const existing = byKey.get(key);
     if (!existing) {
-      byKey.set(key, entry);
+      byKey.set(key, { item: entry, fromRemote });
       return;
     }
-    const existingRank = SOURCE_PRIORITY[existing.series.source];
+    const existingRank = SOURCE_PRIORITY[existing.item.series.source];
     const incomingRank = SOURCE_PRIORITY[entry.series.source];
-    if (incomingRank > existingRank) {
-      byKey.set(key, entry);
+    if (
+      incomingRank > existingRank ||
+      (incomingRank === existingRank && fromRemote && !existing.fromRemote)
+    ) {
+      byKey.set(key, { item: entry, fromRemote });
     }
   };
 
-  for (const item of local) consider(item);
-  for (const item of remote) consider(item);
+  for (const item of local) consider(item, false);
+  for (const item of remote) consider(item, true);
 
-  return [...byKey.values()].sort((a, b) => {
-    const rankDiff = SOURCE_PRIORITY[b.series.source] - SOURCE_PRIORITY[a.series.source];
-    if (rankDiff !== 0) return rankDiff;
-    return a.series.title.localeCompare(b.series.title, 'es');
-  });
+  return [...byKey.values()]
+    .map((v) => v.item)
+    .sort((a, b) => {
+      const rankDiff = SOURCE_PRIORITY[b.series.source] - SOURCE_PRIORITY[a.series.source];
+      if (rankDiff !== 0) return rankDiff;
+      return a.series.title.localeCompare(b.series.title, 'es');
+    });
 }

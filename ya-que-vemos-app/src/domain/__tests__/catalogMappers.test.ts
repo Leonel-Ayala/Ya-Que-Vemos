@@ -94,6 +94,7 @@ describe('catalogMappers (Multi-content + Robust CL Providers)', () => {
     expect(mapTmdbProviderToPlatformId(99903, 'Mercado Play')).toBe('mercado_play');
     expect(mapTmdbProviderToPlatformId(99904, 'Pluto TV')).toBe('pluto_tv');
     expect(mapTmdbProviderToPlatformId(99905, 'Canal Desconocido')).toBeNull();
+    expect(mapTmdbProviderToPlatformId(99906, 'Mercado Libre')).toBe('mercado_play');
   });
 
   it('deduplicates merged results by (mediaType, normalizedTitle) prioritizing seed > tmdb > tvmaze', () => {
@@ -112,5 +113,47 @@ describe('catalogMappers (Multi-content + Robust CL Providers)', () => {
     expect(merged[0].series.source).toBe('seed');
     expect(merged.some((m) => m.series.id === 'tmdb:movie:500')).toBe(true);
     expect(merged.some((m) => m.series.id === 'tmdb:tv:99')).toBe(true);
+  });
+
+  it('replaces stale local results with the first fresh remote match of equal rank without overwriting seed or first remote duplicate', () => {
+    const staleLocal = makeResult('tmdb:movie:240', 'El Padrino II', 'tmdb', 'movie');
+    const freshRemoteWithProvider: SeriesSearchResult = {
+      ...makeResult('tmdb:movie:240', 'El Padrino II', 'tmdb', 'movie'),
+      platforms: buildPlatformMatrix(SEED_PLATFORMS, [
+        {
+          seriesId: 'tmdb:movie:240',
+          platformId: 'mercado_play',
+          region: 'CL',
+          isAvailable: true,
+          seriesDeepUrl: null,
+          verifiedAt: 2,
+        },
+      ]),
+    };
+    const secondRemoteDuplicate = makeResult(
+      'tmdb:movie:9999',
+      'El Padrino II',
+      'tmdb',
+      'movie'
+    );
+    const localSeed = makeResult('dark', 'Dark', 'seed', 'series');
+    const remoteTmdbDark = makeResult('tmdb:tv:70523', 'Dark', 'tmdb', 'series');
+    const remoteTvmazeDark = makeResult('tvmaze:17861', 'Dark', 'tvmaze', 'series');
+
+    const merged = mergeCatalogResults(
+      [staleLocal, localSeed],
+      [freshRemoteWithProvider, secondRemoteDuplicate, remoteTmdbDark, remoteTvmazeDark]
+    );
+
+    expect(merged).toHaveLength(2);
+    const padrino = merged.find((m) => m.series.title === 'El Padrino II');
+    expect(padrino?.series.id).toBe('tmdb:movie:240');
+    expect(
+      padrino?.platforms.find((p) => p.platform.id === 'mercado_play')?.status
+    ).toBe('available');
+
+    const dark = merged.find((m) => m.series.title === 'Dark');
+    expect(dark?.series.id).toBe('dark');
+    expect(dark?.series.source).toBe('seed');
   });
 });
