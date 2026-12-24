@@ -9,7 +9,8 @@ const IMAGE_BASE = 'https://image.tmdb.org/t/p/w342';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQ = 60;
-const MAX_SEARCH_RESULTS = 12;
+const MAX_SINGLE_TYPE_RESULTS = 16;
+const MAX_BALANCED_PER_TYPE = 8;
 
 // Load .env without external dependencies
 function loadEnvFile() {
@@ -134,31 +135,52 @@ function extractProviders(providersPayload, region) {
   };
 }
 
-function rankSearchCandidates(items, query) {
-  const normQuery = normalizeForMatch(query);
-  return [...items].sort((a, b) => {
-    const titleA = normalizeForMatch(a.name ?? a.title ?? '');
-    const titleB = normalizeForMatch(b.name ?? b.title ?? '');
-    const exactA = titleA === normQuery ? 2 : titleA.startsWith(normQuery) ? 1 : 0;
-    const exactB = titleB === normQuery ? 2 : titleB.startsWith(normQuery) ? 1 : 0;
-    if (exactB !== exactA) return exactB - exactA;
-    return (b.popularity ?? 0) - (a.popularity ?? 0);
-  });
+function computeRankScore(item, normQuery) {
+  const title = normalizeForMatch(item.name ?? item.title ?? '');
+  const titleBonus = title === normQuery ? 80 : title.startsWith(normQuery) ? 35 : 0;
+  const votesBonus = Math.log10((item.vote_count ?? 0) + 1) * 15;
+  const popularity = item.popularity ?? 0;
+  return titleBonus + votesBonus + popularity;
 }
 
-async function handleSearch(query, region) {
-  const cacheKey = `multi-search:${region}:${query.toLowerCase()}`;
+function rankSearchCandidates(items, query) {
+  const normQuery = normalizeForMatch(query);
+  return [...items].sort(
+    (a, b) => computeRankScore(b, normQuery) - computeRankScore(a, normQuery)
+  );
+}
+
+async function handleSearch(query, region, type = 'all') {
+  const cacheKey = `search:${type}:${region}:${query.toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
-  const searchData = await tmdbFetch(
-    `/search/multi?query=${encodeURIComponent(query)}&language=es-CL&include_adult=false&page=1`
-  );
+  const encoded = encodeURIComponent(query);
+  let topItems = [];
 
-  const candidates = (searchData.results ?? []).filter(
-    (item) => item.media_type === 'tv' || item.media_type === 'movie'
-  );
-  const topItems = rankSearchCandidates(candidates, query).slice(0, MAX_SEARCH_RESULTS);
+  if (type === 'movie') {
+    const movieData = await tmdbFetch(
+      `/search/movie?query=${encoded}&language=es-CL&include_adult=false&page=1`
+    );
+    const tagged = (movieData.results ?? []).map((m) => ({ ...m, media_type: 'movie' }));
+    topItems = rankSearchCandidates(tagged, query).slice(0, MAX_SINGLE_TYPE_RESULTS);
+  } else if (type === 'tv') {
+    const tvData = await tmdbFetch(
+      `/search/tv?query=${encoded}&language=es-CL&include_adult=false&page=1`
+    );
+    const tagged = (tvData.results ?? []).map((t) => ({ ...t, media_type: 'tv' }));
+    topItems = rankSearchCandidates(tagged, query).slice(0, MAX_SINGLE_TYPE_RESULTS);
+  } else {
+    const [tvData, movieData] = await Promise.all([
+      tmdbFetch(`/search/tv?query=${encoded}&language=es-CL&include_adult=false&page=1`),
+      tmdbFetch(`/search/movie?query=${encoded}&language=es-CL&include_adult=false&page=1`),
+    ]);
+    const tvTagged = (tvData.results ?? []).map((t) => ({ ...t, media_type: 'tv' }));
+    const movieTagged = (movieData.results ?? []).map((m) => ({ ...m, media_type: 'movie' }));
+    const topTv = rankSearchCandidates(tvTagged, query).slice(0, MAX_BALANCED_PER_TYPE);
+    const topMovies = rankSearchCandidates(movieTagged, query).slice(0, MAX_BALANCED_PER_TYPE);
+    topItems = rankSearchCandidates([...topTv, ...topMovies], query);
+  }
 
   const enriched = await Promise.all(
     topItems.map(async (item) => {
@@ -298,11 +320,13 @@ const server = http.createServer(async (req, res) => {
       const region = (parsedUrl.searchParams.get('region') ?? DEFAULT_REGION)
         .toUpperCase()
         .slice(0, 2);
+      const rawType = (parsedUrl.searchParams.get('type') ?? 'all').toLowerCase();
+      const type = rawType === 'tv' || rawType === 'movie' ? rawType : 'all';
       if (query.length < 2) {
         sendJson(res, 400, { error: 'El parámetro q requiere al menos 2 caracteres.' });
         return;
       }
-      const data = await handleSearch(query, region);
+      const data = await handleSearch(query, region, type);
       sendJson(res, 200, data);
       return;
     }

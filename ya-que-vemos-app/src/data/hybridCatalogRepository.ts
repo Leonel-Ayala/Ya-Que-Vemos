@@ -3,6 +3,7 @@ import { buildPlatformMatrix } from '../domain/platformAvailability';
 import type {
   CatalogRepository,
   EpisodeDetailData,
+  MediaType,
   Platform,
   PlatformAvailabilityItem,
   PlatformId,
@@ -23,6 +24,7 @@ import {
   fetchTmdbSeasonsViaBff,
   isTmdbBffConfigured,
   searchTmdbViaBff,
+  type BffSearchType,
 } from './tmdbBffCatalogAdapter';
 import {
   fetchTvmazeSeasonsWithEpisodes,
@@ -50,7 +52,8 @@ export class HybridCatalogRepository implements CatalogRepository {
 
   async searchSeriesWithMeta(
     query: string,
-    region = 'CL'
+    region = 'CL',
+    mediaFilter: 'all' | MediaType = 'all'
   ): Promise<SearchWithMetaResult> {
     const trimmed = query.trim();
     const localItems = await this.local.searchSeries(trimmed, region);
@@ -73,7 +76,13 @@ export class HybridCatalogRepository implements CatalogRepository {
     // Try TMDB BFF first if configured (excludes stale TVmaze cache entries on fresh TMDB results)
     if (isTmdbBffConfigured()) {
       try {
-        const remoteEntries = await searchTmdbViaBff(trimmed, region);
+        const bffType: BffSearchType =
+          mediaFilter === 'movie'
+            ? 'movie'
+            : mediaFilter === 'series' || mediaFilter === 'anime'
+              ? 'tv'
+              : 'all';
+        const remoteEntries = await searchTmdbViaBff(trimmed, region, bffType);
         await cacheRemoteSeriesBatch(remoteEntries);
         const nonTvmazeLocal = localItems.filter((item) => item.series.source !== 'tvmaze');
         return {

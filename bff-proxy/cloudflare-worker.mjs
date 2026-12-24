@@ -5,7 +5,8 @@
  */
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p/w342';
-const MAX_SEARCH_RESULTS = 12;
+const MAX_SINGLE_TYPE_RESULTS = 16;
+const MAX_BALANCED_PER_TYPE = 8;
 
 async function tmdbFetch(endpoint, token) {
   const res = await fetch(`${TMDB_BASE}${endpoint}`, {
@@ -68,16 +69,19 @@ function extractProviders(providersPayload, region) {
   return { providers, providerIds: providers.map((p) => p.id) };
 }
 
+function computeRankScore(item, normQuery) {
+  const title = normalizeForMatch(item.name || item.title || '');
+  const titleBonus = title === normQuery ? 80 : title.startsWith(normQuery) ? 35 : 0;
+  const votesBonus = Math.log10((item.vote_count || 0) + 1) * 15;
+  const popularity = item.popularity || 0;
+  return titleBonus + votesBonus + popularity;
+}
+
 function rankSearchCandidates(items, query) {
   const normQuery = normalizeForMatch(query);
-  return [...items].sort((a, b) => {
-    const titleA = normalizeForMatch(a.name || a.title || '');
-    const titleB = normalizeForMatch(b.name || b.title || '');
-    const exactA = titleA === normQuery ? 2 : titleA.startsWith(normQuery) ? 1 : 0;
-    const exactB = titleB === normQuery ? 2 : titleB.startsWith(normQuery) ? 1 : 0;
-    if (exactB !== exactA) return exactB - exactA;
-    return (b.popularity || 0) - (a.popularity || 0);
-  });
+  return [...items].sort(
+    (a, b) => computeRankScore(b, normQuery) - computeRankScore(a, normQuery)
+  );
 }
 
 export default {
@@ -98,18 +102,39 @@ export default {
       if (url.pathname === '/api/search') {
         const query = (url.searchParams.get('q') || '').trim();
         const region = (url.searchParams.get('region') || defaultRegion).toUpperCase().slice(0, 2);
+        const rawType = (url.searchParams.get('type') || 'all').toLowerCase();
+        const type = rawType === 'tv' || rawType === 'movie' ? rawType : 'all';
         if (query.length < 2) {
           return jsonResponse({ error: 'El parámetro q requiere al menos 2 caracteres.' }, 400);
         }
 
-        const searchData = await tmdbFetch(
-          `/search/multi?query=${encodeURIComponent(query)}&language=es-CL&include_adult=false&page=1`,
-          token
-        );
-        const candidates = (searchData.results || []).filter(
-          (item) => item.media_type === 'tv' || item.media_type === 'movie'
-        );
-        const topItems = rankSearchCandidates(candidates, query).slice(0, MAX_SEARCH_RESULTS);
+        const encoded = encodeURIComponent(query);
+        let topItems = [];
+        if (type === 'movie') {
+          const movieData = await tmdbFetch(
+            `/search/movie?query=${encoded}&language=es-CL&include_adult=false&page=1`,
+            token
+          );
+          const tagged = (movieData.results || []).map((m) => ({ ...m, media_type: 'movie' }));
+          topItems = rankSearchCandidates(tagged, query).slice(0, MAX_SINGLE_TYPE_RESULTS);
+        } else if (type === 'tv') {
+          const tvData = await tmdbFetch(
+            `/search/tv?query=${encoded}&language=es-CL&include_adult=false&page=1`,
+            token
+          );
+          const tagged = (tvData.results || []).map((t) => ({ ...t, media_type: 'tv' }));
+          topItems = rankSearchCandidates(tagged, query).slice(0, MAX_SINGLE_TYPE_RESULTS);
+        } else {
+          const [tvData, movieData] = await Promise.all([
+            tmdbFetch(`/search/tv?query=${encoded}&language=es-CL&include_adult=false&page=1`, token),
+            tmdbFetch(`/search/movie?query=${encoded}&language=es-CL&include_adult=false&page=1`, token),
+          ]);
+          const tvTagged = (tvData.results || []).map((t) => ({ ...t, media_type: 'tv' }));
+          const movieTagged = (movieData.results || []).map((m) => ({ ...m, media_type: 'movie' }));
+          const topTv = rankSearchCandidates(tvTagged, query).slice(0, MAX_BALANCED_PER_TYPE);
+          const topMovies = rankSearchCandidates(movieTagged, query).slice(0, MAX_BALANCED_PER_TYPE);
+          topItems = rankSearchCandidates([...topTv, ...topMovies], query);
+        }
 
         const results = await Promise.all(
           topItems.map(async (item) => {

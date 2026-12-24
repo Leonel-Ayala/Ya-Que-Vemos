@@ -66,10 +66,14 @@ export default function ResultsScreen() {
     let active = true;
     setLoading(true);
 
-    const delay = query.trim().length >= 2 ? 350 : 0;
+    const delay = query.trim().length >= 2 ? 250 : 0;
     const timer = setTimeout(async () => {
       try {
-        const response = await catalogRepository.searchSeriesWithMeta(query, 'CL');
+        const response = await catalogRepository.searchSeriesWithMeta(
+          query,
+          'CL',
+          mediaFilter
+        );
         if (!active) return;
         setResults(response.items);
         setMeta(response.meta);
@@ -82,7 +86,7 @@ export default function ResultsScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, mediaFilter]);
 
   const filteredResults = useMemo(() => {
     if (mediaFilter === 'all') {

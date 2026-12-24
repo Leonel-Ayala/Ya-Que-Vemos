@@ -80,13 +80,16 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
   }
 }
 
+export type BffSearchType = 'all' | 'tv' | 'movie';
+
 export async function searchTmdbViaBff(
   query: string,
-  region = 'CL'
+  region = 'CL',
+  type: BffSearchType = 'all'
 ): Promise<RemoteSeriesCacheEntry[]> {
   const base = getBffBaseUrl();
-  const url = `${base}/api/search?q=${encodeURIComponent(query.trim())}&region=${encodeURIComponent(region)}`;
-  const data = await fetchJsonWithTimeout<BffSearchResponse>(url, 7000);
+  const url = `${base}/api/search?q=${encodeURIComponent(query.trim())}&region=${encodeURIComponent(region)}&type=${type}`;
+  const data = await fetchJsonWithTimeout<BffSearchResponse>(url, 9000);
   const now = Date.now();
 
   return (data.results ?? []).map((item) => {
