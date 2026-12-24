@@ -68,6 +68,20 @@ export const SERIES_POSTER_STYLES: Record<string, SeriesPosterStyle> = {
     monogram: 'FR',
     subtitle: 'ANIME',
   },
+  'el-viaje-de-chihiro': {
+    bg: '#3B234A',
+    accent: '#FDE047',
+    textColor: '#EDF8FF',
+    monogram: 'CHI',
+    subtitle: 'PELÍCULA',
+  },
+  'spider-man-into-the-spider-verse': {
+    bg: '#2B142C',
+    accent: '#FF8FA3',
+    textColor: '#EDF8FF',
+    monogram: 'SPDR',
+    subtitle: 'PELÍCULA',
+  },
 };
 
 export const SEED_PLATFORMS: Platform[] = [
@@ -115,24 +129,24 @@ export const SEED_PLATFORMS: Platform[] = [
     id: 'paramount',
     name: 'Paramount+',
     tier: 'subscription',
-    allowedHosts: ['www.paramountplus.com'],
-    searchUrlTemplate: 'https://www.paramountplus.com/search/?q={query}',
+    allowedHosts: ['www.paramountplus.com', 'www.themoviedb.org'],
+    searchUrlTemplate: 'https://www.paramountplus.com/cl/search/',
     sortOrder: 6,
   },
   {
     id: 'mercado_play',
     name: 'Mercado Play',
     tier: 'free',
-    allowedHosts: ['play.mercadolibre.cl', 'play.mercadolibre.com'],
-    searchUrlTemplate: 'https://play.mercadolibre.cl/buscar?q={query}',
+    allowedHosts: ['play.mercadolibre.cl', 'play.mercadolibre.com', 'www.themoviedb.org'],
+    searchUrlTemplate: 'https://play.mercadolibre.cl/',
     sortOrder: 7,
   },
   {
     id: 'pluto_tv',
     name: 'Pluto TV',
     tier: 'free',
-    allowedHosts: ['pluto.tv'],
-    searchUrlTemplate: 'https://pluto.tv/latam/search/details?q={query}',
+    allowedHosts: ['pluto.tv', 'www.themoviedb.org'],
+    searchUrlTemplate: 'https://pluto.tv/latam/search',
     sortOrder: 8,
   },
 ];
@@ -158,6 +172,7 @@ export const SEED_SERIES: Series[] = [
       'La desaparición de dos niños en el pueblo alemán de Winden destapa los oscuros secretos y la conexión oculta entre cuatro familias a través de distintas generaciones.',
     avgEpisodeMin: 55,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/504/1262352.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'peaky-blinders',
@@ -168,6 +183,7 @@ export const SEED_SERIES: Series[] = [
       'En la Birmingham de posguerra, Thomas Shelby lidera una ambiciosa banda criminal decidida a escalar en poder e influencia pese a la policía y sus rivales.',
     avgEpisodeMin: 58,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/48/122213.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'breaking-bad',
@@ -178,6 +194,7 @@ export const SEED_SERIES: Series[] = [
       'Tras ser diagnosticado con una enfermedad terminal, un profesor de química se asocia con un exalumno para asegurar el futuro económico de su familia.',
     avgEpisodeMin: 48,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'the-boys',
@@ -188,6 +205,7 @@ export const SEED_SERIES: Series[] = [
       'Un grupo de vigilantes decide enfrentar a superhéroes corruptos que abusan de su fama y poderes bajo el respaldo de una poderosa corporación.',
     avgEpisodeMin: 60,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/619/1547768.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'the-bear',
@@ -198,6 +216,7 @@ export const SEED_SERIES: Series[] = [
       'Un joven chef de alta cocina regresa a Chicago para hacerse cargo de la caótica sandwichería familiar mientras lidia con deudas y un equipo difícil.',
     avgEpisodeMin: 34,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/629/1574642.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'the-last-of-us',
@@ -208,6 +227,7 @@ export const SEED_SERIES: Series[] = [
       'Veinte años después de que un hongo devastara la civilización, un sobreviviente endurecido debe escoltar a una joven clave a través de un país en ruinas.',
     avgEpisodeMin: 55,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/563/1409008.jpg',
+    mediaType: 'series',
   }),
   makeSeries({
     id: 'frieren',
@@ -218,6 +238,29 @@ export const SEED_SERIES: Series[] = [
       'Tras derrotar al Rey Demonio, la elfa maga Frieren emprende un nuevo viaje tranquilo para comprender mejor la vida humana y el paso del tiempo.',
     avgEpisodeMin: 24,
     posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/479/1198409.jpg',
+    mediaType: 'anime',
+  }),
+  makeSeries({
+    id: 'el-viaje-de-chihiro',
+    title: 'El viaje de Chihiro',
+    genres: 'Animación • Fantasía',
+    totalSeasons: 0,
+    synopsisShort:
+      'Durante una mudanza, Chihiro queda atrapada en un mundo mágico de espíritus y debe trabajar en una casa de baños para rescatar a sus padres.',
+    avgEpisodeMin: 125,
+    posterUrl: 'https://image.tmdb.org/t/p/w342/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg',
+    mediaType: 'movie',
+  }),
+  makeSeries({
+    id: 'spider-man-into-the-spider-verse',
+    title: 'Spider-Man: Un nuevo universo',
+    genres: 'Animación • Acción',
+    totalSeasons: 0,
+    synopsisShort:
+      'El joven Miles Morales adquiere poderes arácnidos y debe unirse a héroes de otras dimensiones para detener una amenaza que puede colapsar la realidad.',
+    avgEpisodeMin: 117,
+    posterUrl: 'https://image.tmdb.org/t/p/w342/iiZZdoQBEYBv6id8su7ImL0oCbD.jpg',
+    mediaType: 'movie',
   }),
 ];
 
@@ -281,6 +324,30 @@ export const SEED_AVAILABILITY: SeriesPlatformAvailabilityRow[] = [
   {
     seriesId: 'frieren',
     platformId: 'netflix',
+    region: 'CL',
+    isAvailable: true,
+    seriesDeepUrl: null,
+    verifiedAt: SEED_TIMESTAMP,
+  },
+  {
+    seriesId: 'el-viaje-de-chihiro',
+    platformId: 'netflix',
+    region: 'CL',
+    isAvailable: true,
+    seriesDeepUrl: 'https://www.netflix.com/title/60023642',
+    verifiedAt: SEED_TIMESTAMP,
+  },
+  {
+    seriesId: 'spider-man-into-the-spider-verse',
+    platformId: 'netflix',
+    region: 'CL',
+    isAvailable: true,
+    seriesDeepUrl: null,
+    verifiedAt: SEED_TIMESTAMP,
+  },
+  {
+    seriesId: 'spider-man-into-the-spider-verse',
+    platformId: 'prime',
     region: 'CL',
     isAvailable: true,
     seriesDeepUrl: null,
@@ -468,6 +535,46 @@ const SEASON_BUNDLES: Array<{ season: Season; episodes: Episode[] }> = [
     ['Una era de humanos', 24, 'Serie evalúa personalmente a los sobrevivientes en una entrevista cargada de tensión.'],
     ['Sería vergonzoso cuando volvamos a vernos', 25, 'Cerrada la prueba en Äußerst, el grupo retoma su sereno camino hacia Aureole.'],
   ]),
+
+  // ==================== PELÍCULAS CURADAS (2 películas) ====================
+  {
+    season: {
+      id: 'el-viaje-de-chihiro-s0',
+      seriesId: 'el-viaje-de-chihiro',
+      seasonNumber: 0,
+      title: 'Película',
+    },
+    episodes: [
+      {
+        id: 'el-viaje-de-chihiro-s0-e1',
+        seasonId: 'el-viaje-de-chihiro-s0',
+        episodeNumber: 1,
+        title: 'El viaje de Chihiro',
+        durationMin: 125,
+        synopsis:
+          'Durante una mudanza, Chihiro queda atrapada en un mundo mágico de espíritus y debe trabajar en una casa de baños para rescatar a sus padres.',
+      },
+    ],
+  },
+  {
+    season: {
+      id: 'spider-man-into-the-spider-verse-s0',
+      seriesId: 'spider-man-into-the-spider-verse',
+      seasonNumber: 0,
+      title: 'Película',
+    },
+    episodes: [
+      {
+        id: 'spider-man-into-the-spider-verse-s0-e1',
+        seasonId: 'spider-man-into-the-spider-verse-s0',
+        episodeNumber: 1,
+        title: 'Spider-Man: Un nuevo universo',
+        durationMin: 117,
+        synopsis:
+          'El joven Miles Morales adquiere poderes arácnidos y debe unirse a héroes de otras dimensiones para detener una amenaza que puede colapsar la realidad.',
+      },
+    ],
+  },
 ];
 
 export const SEED_SEASONS: Season[] = SEASON_BUNDLES.map((b) => b.season);

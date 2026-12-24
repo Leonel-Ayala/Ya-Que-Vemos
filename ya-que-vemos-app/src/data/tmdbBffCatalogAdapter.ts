@@ -1,7 +1,8 @@
-import { mapTmdbProviderIdToPlatformId, translateGenres } from '../domain/catalogMappers';
+import { mapTmdbProviderToPlatformId, translateGenres } from '../domain/catalogMappers';
 import { normalizeSearchText } from '../domain/normalizeText';
 import { isSafePosterUrl } from '../domain/recommendationRules';
 import type {
+  MediaType,
   SeasonWithEpisodes,
   Series,
   SeriesPlatformAvailabilityRow,
@@ -22,9 +23,15 @@ export function isTmdbBffConfigured(): boolean {
   return base.startsWith('https://') || base.startsWith('http://');
 }
 
+interface BffProvider {
+  id: number;
+  name?: string;
+}
+
 interface BffSearchResponse {
   results: Array<{
     tmdbId: number;
+    mediaType?: MediaType;
     title: string;
     genres: string[];
     totalSeasons: number;
@@ -32,6 +39,8 @@ interface BffSearchResponse {
     avgEpisodeMin: number;
     posterUrl: string | null;
     providerIds: number[];
+    providers?: BffProvider[];
+    watchLink?: string | null;
   }>;
 }
 
@@ -46,6 +55,13 @@ interface BffSeasonsResponse {
       synopsis: string;
     }>;
   }>;
+}
+
+interface BffMovieResponse {
+  tmdbId: number;
+  title: string;
+  durationMin: number;
+  synopsis: string;
 }
 
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<T> {
@@ -65,36 +81,67 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
   }
 }
 
+export type BffSearchType = 'all' | 'tv' | 'movie';
+
 export async function searchTmdbViaBff(
   query: string,
-  region = 'CL'
+  region = 'CL',
+  type: BffSearchType = 'all'
 ): Promise<RemoteSeriesCacheEntry[]> {
   const base = getBffBaseUrl();
-  const url = `${base}/api/search?q=${encodeURIComponent(query.trim())}&region=${encodeURIComponent(region)}`;
-  const data = await fetchJsonWithTimeout<BffSearchResponse>(url, 6000);
+  const url = `${base}/api/search?q=${encodeURIComponent(query.trim())}&region=${encodeURIComponent(region)}&type=${type}`;
+  const data = await fetchJsonWithTimeout<BffSearchResponse>(url, 9000);
   const now = Date.now();
 
   return (data.results ?? []).map((item) => {
-    const seriesId = `tmdb:${item.tmdbId}`;
+    const mediaType: MediaType =
+      item.mediaType === 'movie' || item.mediaType === 'anime'
+        ? item.mediaType
+        : 'series';
+    const idPrefix = mediaType === 'movie' ? 'tmdb:movie' : 'tmdb:tv';
+    const seriesId = `${idPrefix}:${item.tmdbId}`;
+
     const series: Series = {
       id: seriesId,
       title: item.title,
       normalizedTitle: normalizeSearchText(item.title),
       genres: translateGenres(item.genres),
-      totalSeasons: item.totalSeasons > 0 ? item.totalSeasons : 1,
+      totalSeasons:
+        mediaType === 'movie'
+          ? 0
+          : item.totalSeasons > 0
+            ? item.totalSeasons
+            : 1,
       synopsisShort:
-        item.synopsisShort?.trim() ||
-        'Sin sinopsis disponible en español.',
-      avgEpisodeMin: item.avgEpisodeMin > 0 ? item.avgEpisodeMin : 45,
+        item.synopsisShort?.trim() || 'Sin sinopsis disponible en español.',
+      avgEpisodeMin:
+        item.avgEpisodeMin > 0
+          ? item.avgEpisodeMin
+          : mediaType === 'movie'
+            ? 100
+            : 45,
       posterUrl: isSafePosterUrl(item.posterUrl) ? item.posterUrl : null,
+      mediaType,
       source: 'tmdb',
       updatedAt: now,
     };
 
+    const providerEntries: BffProvider[] =
+      item.providers && item.providers.length > 0
+        ? item.providers
+        : (item.providerIds ?? []).map((id) => ({ id, name: undefined }));
+
+    const WATCH_LINK_PLATFORMS = new Set(['paramount', 'mercado_play', 'pluto_tv']);
+    const safeWatchLink =
+      typeof item.watchLink === 'string' &&
+      item.watchLink.startsWith('https://www.themoviedb.org/')
+        ? item.watchLink
+        : null;
+
     const seenPlatforms = new Set<string>();
     const availability: SeriesPlatformAvailabilityRow[] = [];
-    for (const providerId of item.providerIds ?? []) {
-      const platformId = mapTmdbProviderIdToPlatformId(providerId);
+    for (const provider of providerEntries) {
+      const platformId = mapTmdbProviderToPlatformId(provider.id, provider.name);
       if (platformId && !seenPlatforms.has(platformId)) {
         seenPlatforms.add(platformId);
         availability.push({
@@ -102,7 +149,7 @@ export async function searchTmdbViaBff(
           platformId,
           region,
           isAvailable: true,
-          seriesDeepUrl: null,
+          seriesDeepUrl: WATCH_LINK_PLATFORMS.has(platformId) ? safeWatchLink : null,
           verifiedAt: now,
         });
       }
@@ -118,7 +165,7 @@ export async function fetchTmdbSeasonsViaBff(
 ): Promise<SeasonWithEpisodes[]> {
   const base = getBffBaseUrl();
   const url = `${base}/api/series/${encodeURIComponent(tmdbId)}/seasons`;
-  const data = await fetchJsonWithTimeout<BffSeasonsResponse>(url, 8000);
+  const data = await fetchJsonWithTimeout<BffSeasonsResponse>(url, 9000);
 
   return (data.seasons ?? []).map((s) => {
     const seasonId = `${seriesId}-s${s.seasonNumber}`;
@@ -141,4 +188,35 @@ export async function fetchTmdbSeasonsViaBff(
       })),
     };
   });
+}
+
+export async function fetchTmdbMovieAsSeasonViaBff(
+  tmdbId: string,
+  seriesId: string
+): Promise<SeasonWithEpisodes[]> {
+  const base = getBffBaseUrl();
+  const url = `${base}/api/movie/${encodeURIComponent(tmdbId)}`;
+  const data = await fetchJsonWithTimeout<BffMovieResponse>(url, 7000);
+  const seasonId = `${seriesId}-s0`;
+
+  return [
+    {
+      season: {
+        id: seasonId,
+        seriesId,
+        seasonNumber: 0,
+        title: 'Película',
+      },
+      episodes: [
+        {
+          id: `${seasonId}-e1`,
+          seasonId,
+          episodeNumber: 1,
+          title: data.title,
+          durationMin: data.durationMin > 0 ? data.durationMin : 100,
+          synopsis: data.synopsis?.trim() || 'Sin sinopsis disponible en español.',
+        },
+      ],
+    },
+  ];
 }

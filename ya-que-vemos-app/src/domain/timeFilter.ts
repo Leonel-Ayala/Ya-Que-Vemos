@@ -2,7 +2,7 @@ import type { Episode, EpisodeWithFit } from './types';
 
 export const QUICK_TIME_CHIPS = [30, 45, 60, 90] as const;
 export const MIN_TRIP_MINUTES = 15;
-export const MAX_TRIP_MINUTES = 120;
+export const MAX_TRIP_MINUTES = 180;
 export const DEFAULT_TRIP_MINUTES = 60;
 
 /**

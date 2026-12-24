@@ -4,6 +4,7 @@ import type {
   CatalogRepository,
   Episode,
   EpisodeDetailData,
+  MediaType,
   Platform,
   PlatformAvailabilityItem,
   PlatformId,
@@ -35,7 +36,8 @@ interface SeriesRow {
   synopsis_short: string;
   avg_episode_min: number;
   poster_url: string | null;
-  source: 'seed' | 'tmdb';
+  media_type: string | null;
+  source: 'seed' | 'tvmaze' | 'tmdb';
   updated_at: number;
 }
 
@@ -107,6 +109,10 @@ function mapSeries(row: SeriesRow): Series {
     synopsisShort: row.synopsis_short,
     avgEpisodeMin: row.avg_episode_min,
     posterUrl: row.poster_url ?? null,
+    mediaType:
+      row.media_type === 'movie' || row.media_type === 'anime'
+        ? (row.media_type as MediaType)
+        : 'series',
     source: row.source,
     updatedAt: row.updated_at,
   };

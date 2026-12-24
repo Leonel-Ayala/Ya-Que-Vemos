@@ -116,6 +116,7 @@ export default function TimeFilterScreen() {
   };
 
   const brandColor = platform ? platformBrandColors[platform.id] : colors.oceanBlue;
+  const isMovie = series?.mediaType === 'movie';
 
   return (
     <View style={styles.screen}>
@@ -142,7 +143,9 @@ export default function TimeFilterScreen() {
         ) : (
           <>
             <Text style={styles.helperCopy}>
-              Ajusta el tiempo de tu trayecto para ver qué capítulos caben completos
+              {isMovie
+                ? 'Ajusta el tiempo de tu trayecto para ver si la película cabe completa'
+                : 'Ajusta el tiempo de tu trayecto para ver qué capítulos caben completos'}
             </Text>
 
             <Text style={styles.timeValue}>{`${minutes} Min`}</Text>
@@ -200,16 +203,22 @@ export default function TimeFilterScreen() {
               <Text style={{ color: brandColor }}>{platform.name}</Text>
             </Text>
 
-            <SeasonSelector
-              seasons={seasons}
-              selectedSeasonId={activeSeasonBundle.season.id}
-              onSelectSeason={setSelectedSeasonId}
-            />
+            {!isMovie ? (
+              <SeasonSelector
+                seasons={seasons}
+                selectedSeasonId={activeSeasonBundle.season.id}
+                onSelectSeason={setSelectedSeasonId}
+              />
+            ) : null}
 
             <View style={styles.listHeader}>
-              <Text style={styles.listTitle}>Te alcanzan:</Text>
+              <Text style={styles.listTitle}>{isMovie ? '¿Te alcanza?' : 'Te alcanzan:'}</Text>
               <Text style={styles.listSummary}>
-                {`${fittingCount} de ${classified.length} capítulos caben completos`}
+                {isMovie
+                  ? classified[0]?.fits
+                    ? 'La película cabe completa en tu tiempo'
+                    : 'La película excede el tiempo elegido'
+                  : `${fittingCount} de ${classified.length} capítulos caben completos`}
               </Text>
             </View>
 
@@ -218,6 +227,7 @@ export default function TimeFilterScreen() {
                 <EpisodeRow
                   key={episode.id}
                   episode={episode}
+                  isMovie={isMovie}
                   onPress={handleSelectEpisode}
                 />
               ))}

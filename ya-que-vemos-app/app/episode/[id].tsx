@@ -105,6 +105,7 @@ export default function EpisodeDetailScreen() {
         seriesTitle: detail.series.title,
         seasonNumber: detail.season.seasonNumber,
         episodeNumber: detail.episode.episodeNumber,
+        mediaType: detail.series.mediaType,
         episodeDeepUrl: detail.episodeDeepUrl,
         isEpisodeUrlVerified: detail.isEpisodeUrlVerified,
         seriesDeepUrl: detail.seriesDeepUrl,
@@ -167,17 +168,25 @@ export default function EpisodeDetailScreen() {
 
   const brandColor = detail ? platformBrandColors[detail.platform.id] : colors.oceanBlue;
 
+  const isMovie = detail?.series.mediaType === 'movie';
+  const isTmdbWatchRedirect =
+    pendingRedirect?.level === 2 &&
+    pendingRedirect.url.startsWith('https://www.themoviedb.org/');
   const levelDescription =
     pendingRedirect?.level === 1
-      ? 'Nivel 1 • Enlace directo al capítulo'
+      ? isMovie
+        ? 'Nivel 1 • Enlace directo a la película'
+        : 'Nivel 1 • Enlace directo al capítulo'
       : pendingRedirect?.level === 2
-        ? 'Nivel 2 • Ficha oficial de la serie'
-        : 'Nivel 3 • Búsqueda oficial segura';
+        ? isTmdbWatchRedirect
+          ? 'Nivel 2 • Enlace oficial vía TMDB / JustWatch (CL)'
+          : 'Nivel 2 • Ficha oficial del título'
+        : 'Nivel 3 • Acceso oficial (usa "Copiar título" si aplica)';
 
   return (
     <View style={styles.screen}>
       <AppHeader
-        title="Capítulo Al Detalle"
+        title={isMovie ? 'Película Al Detalle' : 'Capítulo Al Detalle'}
         showBack
         onProfilePress={() => router.push('/watchlist')}
       />
@@ -206,7 +215,9 @@ export default function EpisodeDetailScreen() {
               <Text style={styles.genres}>{detail.series.genres}</Text>
 
               <Text style={styles.episodeMeta}>
-                {`${detail.season.title} • Cap ${detail.episode.episodeNumber}`}
+                {isMovie
+                  ? 'Película completa'
+                  : `${detail.season.title} • Cap ${detail.episode.episodeNumber}`}
               </Text>
 
               {/* Flat non-interactive platform label (Hallazgo 5 / H5) */}
@@ -218,7 +229,9 @@ export default function EpisodeDetailScreen() {
                 {`${detail.episode.durationMin} Minutos`}
               </Text>
 
-              <Text style={styles.episodeName}>{detail.episode.title}</Text>
+              {!isMovie ? (
+                <Text style={styles.episodeName}>{detail.episode.title}</Text>
+              ) : null}
               <Text style={styles.synopsis}>{detail.episode.synopsis}</Text>
             </View>
 
@@ -279,8 +292,12 @@ export default function EpisodeDetailScreen() {
               platformName={detail.platform.name}
               platformColor={brandColor}
               seriesTitle={detail.series.title}
-              seasonTitle={detail.season.title}
-              episodeLabel={`Cap ${detail.episode.episodeNumber} - ${detail.episode.durationMin} Min`}
+              seasonTitle={isMovie ? 'Película' : detail.season.title}
+              episodeLabel={
+                isMovie
+                  ? `Película completa - ${detail.episode.durationMin} Min`
+                  : `Cap ${detail.episode.episodeNumber} - ${detail.episode.durationMin} Min`
+              }
               levelDescription={levelDescription}
               onClose={() => setRedirectModalOpen(false)}
               onReopen={

@@ -1,4 +1,4 @@
-import type { Platform, ResolvedDeepLink } from './types';
+import type { MediaType, Platform, ResolvedDeepLink } from './types';
 
 export class UnsafeDeepLinkError extends Error {
   constructor(message: string) {
@@ -12,6 +12,7 @@ export interface ResolveDeepLinkParams {
   seriesTitle: string;
   seasonNumber: number;
   episodeNumber: number;
+  mediaType?: MediaType;
   episodeDeepUrl?: string | null;
   isEpisodeUrlVerified?: boolean;
   seriesDeepUrl?: string | null;
@@ -54,11 +55,13 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     seriesTitle,
     seasonNumber,
     episodeNumber,
+    mediaType = 'series',
     episodeDeepUrl,
     isEpisodeUrlVerified = false,
     seriesDeepUrl,
   } = params;
 
+  const isMovie = mediaType === 'movie';
   const epTag = `T${seasonNumber} Cap. ${episodeNumber}`;
 
   // Level 1: Exact verified episode deep link
@@ -71,23 +74,34 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
       level: 1,
       url: episodeDeepUrl.trim(),
       platformName: platform.name,
-      userNotice: `Abriendo ${seriesTitle} (${epTag}) en ${platform.name}...`,
+      userNotice: isMovie
+        ? `Abriendo ${seriesTitle} en ${platform.name}...`
+        : `Abriendo ${seriesTitle} (${epTag}) en ${platform.name}...`,
     };
   }
 
-  // Level 2: Official series page
+  // Level 2: Official series/movie page (or official TMDB / JustWatch CL watch link)
   if (seriesDeepUrl && isAllowedHttpsUrl(seriesDeepUrl, platform.allowedHosts)) {
+    const trimmedUrl = seriesDeepUrl.trim();
+    const isTmdbWatchLink = trimmedUrl.startsWith('https://www.themoviedb.org/');
     return {
       level: 2,
-      url: seriesDeepUrl.trim(),
+      url: trimmedUrl,
       platformName: platform.name,
-      userNotice: `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
+      userNotice: isTmdbWatchLink
+        ? `Abriendo enlace oficial en Chile (TMDB / JustWatch) para ${seriesTitle} en ${platform.name}...`
+        : isMovie
+          ? `Abriendo ficha de ${seriesTitle} en ${platform.name}...`
+          : `Abriendo ficha de ${seriesTitle} en ${platform.name} · Selecciona ${epTag}`,
     };
   }
 
-  // Level 3: Safe official search fallback
+  // Level 3: Safe official search fallback (supports SPAs without ?q= support)
+  const hasQueryPlaceholder = platform.searchUrlTemplate.includes('{query}');
   const sanitizedQuery = encodeURIComponent(seriesTitle.trim().slice(0, 120));
-  const searchUrl = platform.searchUrlTemplate.replace('{query}', sanitizedQuery);
+  const searchUrl = hasQueryPlaceholder
+    ? platform.searchUrlTemplate.replace('{query}', sanitizedQuery)
+    : platform.searchUrlTemplate;
 
   if (!isAllowedHttpsUrl(searchUrl, platform.allowedHosts)) {
     throw new UnsafeDeepLinkError(
@@ -99,6 +113,10 @@ export function resolveDeepLink(params: ResolveDeepLinkParams): ResolvedDeepLink
     level: 3,
     url: searchUrl,
     platformName: platform.name,
-    userNotice: `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
+    userNotice: !hasQueryPlaceholder
+      ? `Abriendo ${platform.name} · Busca "${seriesTitle}" dentro de la app`
+      : isMovie
+        ? `Buscando la película ${seriesTitle} en ${platform.name}...`
+        : `Buscando ${seriesTitle} en ${platform.name} · Elige ${epTag}`,
   };
 }

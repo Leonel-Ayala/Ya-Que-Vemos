@@ -1,4 +1,5 @@
 import {
+  detectMediaTypeFromTvmaze,
   mapTvmazeChannelToPlatformId,
   stripHtmlTags,
   translateGenres,
@@ -21,6 +22,8 @@ interface TvmazeSearchItem {
   show: {
     id: number;
     name: string;
+    type?: string | null;
+    language?: string | null;
     genres?: string[];
     summary?: string | null;
     averageRuntime?: number | null;
@@ -68,7 +71,7 @@ export async function searchTvmaze(
   const now = Date.now();
   const platformById = new Map(platforms.map((p) => [p.id, p]));
 
-  return data.slice(0, 8).map(({ show }) => {
+  return data.slice(0, 12).map(({ show }) => {
     const seriesId = `tvmaze:${show.id}`;
     const rawPoster = show.image?.medium ?? show.image?.original ?? null;
     const posterUrl = isSafePosterUrl(rawPoster) ? rawPoster : null;
@@ -87,6 +90,7 @@ export async function searchTvmaze(
           : 'Sin sinopsis disponible. Toca una plataforma para ver sus temporadas y capítulos.',
       avgEpisodeMin: avgMin > 0 ? avgMin : 45,
       posterUrl,
+      mediaType: detectMediaTypeFromTvmaze(show.type, show.genres, show.language),
       source: 'tvmaze',
       updatedAt: now,
     };

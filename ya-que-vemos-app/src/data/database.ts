@@ -10,7 +10,7 @@ import {
 } from './seedData';
 
 const DB_NAME = 'ya_que_vemos.db';
-const CURRENT_SEED_VERSION = '4';
+const CURRENT_SEED_VERSION = '6';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -36,6 +36,7 @@ async function initializeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       synopsis_short TEXT NOT NULL,
       avg_episode_min INTEGER NOT NULL,
       poster_url TEXT,
+      media_type TEXT NOT NULL DEFAULT 'series',
       source TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -117,6 +118,10 @@ async function initializeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   if (!hasPosterUrl) {
     await db.execAsync('ALTER TABLE series ADD COLUMN poster_url TEXT;');
   }
+  const hasMediaType = cols.some((c) => c.name === 'media_type');
+  if (!hasMediaType) {
+    await db.execAsync("ALTER TABLE series ADD COLUMN media_type TEXT NOT NULL DEFAULT 'series';");
+  }
 
   // Safe migration for platforms.tier
   const platformCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(platforms);');
@@ -152,8 +157,8 @@ async function seedDatabaseIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
     for (const s of SEED_SERIES) {
       await db.runAsync(
         `INSERT OR REPLACE INTO series
-         (id, title, normalized_title, genres, total_seasons, synopsis_short, avg_episode_min, poster_url, source, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+         (id, title, normalized_title, genres, total_seasons, synopsis_short, avg_episode_min, poster_url, media_type, source, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
         s.id,
         s.title,
         s.normalizedTitle,
@@ -162,6 +167,7 @@ async function seedDatabaseIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
         s.synopsisShort,
         s.avgEpisodeMin,
         s.posterUrl,
+        s.mediaType,
         s.source,
         s.updatedAt
       );

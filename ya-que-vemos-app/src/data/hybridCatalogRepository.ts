@@ -3,6 +3,7 @@ import { buildPlatformMatrix } from '../domain/platformAvailability';
 import type {
   CatalogRepository,
   EpisodeDetailData,
+  MediaType,
   Platform,
   PlatformAvailabilityItem,
   PlatformId,
@@ -19,9 +20,11 @@ import {
 } from './cacheWriter';
 import { LocalSeedCatalogAdapter } from './localSeedCatalogAdapter';
 import {
+  fetchTmdbMovieAsSeasonViaBff,
   fetchTmdbSeasonsViaBff,
   isTmdbBffConfigured,
   searchTmdbViaBff,
+  type BffSearchType,
 } from './tmdbBffCatalogAdapter';
 import {
   fetchTvmazeSeasonsWithEpisodes,
@@ -49,7 +52,8 @@ export class HybridCatalogRepository implements CatalogRepository {
 
   async searchSeriesWithMeta(
     query: string,
-    region = 'CL'
+    region = 'CL',
+    mediaFilter: 'all' | MediaType = 'all'
   ): Promise<SearchWithMetaResult> {
     const trimmed = query.trim();
     const localItems = await this.local.searchSeries(trimmed, region);
@@ -69,16 +73,23 @@ export class HybridCatalogRepository implements CatalogRepository {
         platforms: buildPlatformMatrix(platforms, availability),
       }));
 
-    // Try TMDB BFF first if configured
+    // Try TMDB BFF first if configured (excludes stale TVmaze cache entries on fresh TMDB results)
     if (isTmdbBffConfigured()) {
       try {
-        const remoteEntries = await searchTmdbViaBff(trimmed, region);
+        const bffType: BffSearchType =
+          mediaFilter === 'movie'
+            ? 'movie'
+            : mediaFilter === 'series' || mediaFilter === 'anime'
+              ? 'tv'
+              : 'all';
+        const remoteEntries = await searchTmdbViaBff(trimmed, region, bffType);
         await cacheRemoteSeriesBatch(remoteEntries);
+        const nonTvmazeLocal = localItems.filter((item) => item.series.source !== 'tvmaze');
         return {
-          items: mergeCatalogResults(localItems, toSearchResults(remoteEntries)),
+          items: mergeCatalogResults(nonTvmazeLocal, toSearchResults(remoteEntries)),
           meta: {
             mode: 'tmdb',
-            attribution: 'Metadatos vía TMDB • Disponibilidad en Chile vía JustWatch',
+            attribution: 'Series, anime y películas vía TMDB • Disponibilidad en Chile vía JustWatch',
           },
         };
       } catch {
@@ -134,6 +145,20 @@ export class HybridCatalogRepository implements CatalogRepository {
     if (seriesId.startsWith('tvmaze:')) {
       const showId = seriesId.slice('tvmaze:'.length);
       const fetched = await fetchTvmazeSeasonsWithEpisodes(showId, seriesId);
+      await cacheRemoteSeasonsAndEpisodes(seriesId, fetched);
+      return fetched;
+    }
+
+    if (seriesId.startsWith('tmdb:movie:') && isTmdbBffConfigured()) {
+      const tmdbId = seriesId.slice('tmdb:movie:'.length);
+      const fetched = await fetchTmdbMovieAsSeasonViaBff(tmdbId, seriesId);
+      await cacheRemoteSeasonsAndEpisodes(seriesId, fetched);
+      return fetched;
+    }
+
+    if (seriesId.startsWith('tmdb:tv:') && isTmdbBffConfigured()) {
+      const tmdbId = seriesId.slice('tmdb:tv:'.length);
+      const fetched = await fetchTmdbSeasonsViaBff(tmdbId, seriesId);
       await cacheRemoteSeasonsAndEpisodes(seriesId, fetched);
       return fetched;
     }

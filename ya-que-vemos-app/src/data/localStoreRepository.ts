@@ -1,5 +1,6 @@
 import { normalizeSearchText } from '../domain/normalizeText';
 import type {
+  MediaType,
   PlatformId,
   SocialRecommendation,
   WatchlistItem,
@@ -24,6 +25,7 @@ interface WatchlistJoinRow {
   series_id: string;
   series_title: string;
   poster_url: string | null;
+  media_type: string | null;
   genres: string;
   episode_id: string | null;
   season_number: number | null;
@@ -136,6 +138,7 @@ export class LocalStoreRepository {
         w.series_id,
         s.title AS series_title,
         s.poster_url,
+        s.media_type,
         s.genres,
         w.episode_id,
         sn.season_number,
@@ -158,6 +161,10 @@ export class LocalStoreRepository {
       seriesId: row.series_id,
       seriesTitle: row.series_title,
       posterUrl: row.poster_url ?? null,
+      mediaType:
+        row.media_type === 'movie' || row.media_type === 'anime'
+          ? (row.media_type as MediaType)
+          : 'series',
       genres: row.genres,
       episodeId: row.episode_id,
       seasonNumber: row.season_number,
