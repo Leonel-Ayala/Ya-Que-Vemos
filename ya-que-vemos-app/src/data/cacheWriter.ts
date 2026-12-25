@@ -107,6 +107,24 @@ export async function cacheRemoteSeriesBatch(
           a.verifiedAt
         );
       }
+
+      // Clean redundant stale TVmaze or legacy 'tmdb:<id>' rows for the same title
+      // (protecting curated 'seed' rows and anything referenced in watchlist_items).
+      if (series.source === 'tmdb') {
+        await db.runAsync(
+          `DELETE FROM series
+           WHERE normalized_title = ?
+             AND id != ?
+             AND source != 'seed'
+             AND (
+               source = 'tvmaze'
+               OR (source = 'tmdb' AND id NOT LIKE 'tmdb:tv:%' AND id NOT LIKE 'tmdb:movie:%')
+             )
+             AND id NOT IN (SELECT series_id FROM watchlist_items);`,
+          series.normalizedTitle,
+          series.id
+        );
+      }
     }
   });
 }

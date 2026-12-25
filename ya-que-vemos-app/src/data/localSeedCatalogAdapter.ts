@@ -1,3 +1,4 @@
+import { mergeCatalogResults } from '../domain/catalogMappers';
 import { normalizeSearchText } from '../domain/normalizeText';
 import { buildPlatformMatrix } from '../domain/platformAvailability';
 import type {
@@ -190,7 +191,7 @@ export class LocalSeedCatalogAdapter implements CatalogRepository {
       availBySeries.set(mapped.seriesId, list);
     }
 
-    return seriesRows.map((row) => {
+    const mapped = seriesRows.map((row) => {
       const series = mapSeries(row);
       const seriesAvail = availBySeries.get(series.id) ?? [];
       return {
@@ -198,6 +199,8 @@ export class LocalSeedCatalogAdapter implements CatalogRepository {
         platforms: buildPlatformMatrix(platforms, seriesAvail),
       };
     });
+
+    return mergeCatalogResults(mapped, []);
   }
 
   async getSeriesById(seriesId: string): Promise<Series | null> {
