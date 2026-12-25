@@ -13,8 +13,13 @@ import { AppHeader } from '../../src/components/AppHeader';
 import { FeedbackBanner, type BannerVariant } from '../../src/components/FeedbackBanner';
 import { RedirectModal } from '../../src/components/RedirectModal';
 import { SeriesPoster } from '../../src/components/SeriesPoster';
+import { useAuth } from '../../src/context/AuthContext';
 import { catalogRepository } from '../../src/data/hybridCatalogRepository';
 import { localStoreRepository } from '../../src/data/localStoreRepository';
+import {
+  pushWatchlistItem,
+  softDeleteWatchlistByEpisode,
+} from '../../src/data/syncService';
 import { resolveDeepLink, UnsafeDeepLinkError } from '../../src/domain/deepLinkResolver';
 import { DEFAULT_TRIP_MINUTES, evaluateEpisodeTime } from '../../src/domain/timeFilter';
 import type { EpisodeDetailData, PlatformId, ResolvedDeepLink } from '../../src/domain/types';
@@ -36,6 +41,7 @@ interface NoticeState {
 
 export default function EpisodeDetailScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     id?: string;
     platformId?: string;
@@ -140,6 +146,9 @@ export default function EpisodeDetailScreen() {
           detail.series.id,
           detail.episode.id
         );
+        if (user) {
+          void softDeleteWatchlistByEpisode(user.id, detail.series.id, detail.episode.id);
+        }
         setIsSaved(false);
         setNotice({
           variant: 'lilac',
@@ -153,6 +162,15 @@ export default function EpisodeDetailScreen() {
         episodeId: detail.episode.id,
         platformId: detail.platform.id,
       });
+      if (user) {
+        const savedItem = await localStoreRepository.getWatchlistItemByEpisode(
+          detail.series.id,
+          detail.episode.id
+        );
+        if (savedItem) {
+          void pushWatchlistItem(user.id, savedItem);
+        }
+      }
       setIsSaved(true);
       setNotice({
         variant: 'mint',

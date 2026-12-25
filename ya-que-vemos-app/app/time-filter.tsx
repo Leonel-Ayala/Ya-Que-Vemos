@@ -13,8 +13,10 @@ import { AppHeader } from '../src/components/AppHeader';
 import { EpisodeRow } from '../src/components/EpisodeRow';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeasonSelector } from '../src/components/SeasonSelector';
+import { useAuth } from '../src/context/AuthContext';
 import { catalogRepository } from '../src/data/hybridCatalogRepository';
 import { localStoreRepository } from '../src/data/localStoreRepository';
+import { pushProfile } from '../src/data/syncService';
 import {
   classifyEpisodesByTime,
   DEFAULT_TRIP_MINUTES,
@@ -41,6 +43,7 @@ import {
 
 export default function TimeFilterScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ seriesId?: string; platformId?: string }>();
   const seriesId = typeof params.seriesId === 'string' ? params.seriesId : '';
   const platformId = (typeof params.platformId === 'string'
@@ -114,6 +117,9 @@ export default function TimeFilterScreen() {
   const handleSaveDefaultMinutes = async () => {
     const saved = await localStoreRepository.setDefaultTripMinutes(minutes);
     setDefaultMinutes(saved);
+    if (user) {
+      void pushProfile(user.id, { defaultTripMin: saved });
+    }
     setPrefBanner(`Trayecto habitual guardado en ${saved} min`);
   };
 
