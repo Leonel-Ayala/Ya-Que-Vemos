@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider } from '../src/context/AuthContext';
 import { getDatabase } from '../src/data/database';
 import { colors, fontSizes, spacing } from '../src/theme/tokens';
 
@@ -66,14 +67,16 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.iceWhite },
-          animation: 'slide_from_right',
-        }}
-      />
+      <AuthProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.iceWhite },
+            animation: 'slide_from_right',
+          }}
+        />
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

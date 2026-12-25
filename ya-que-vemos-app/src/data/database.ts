@@ -110,6 +110,11 @@ async function initializeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       value TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS auth_storage (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
   `);
 
   // Safe migration for existing local databases created before poster_url existed
@@ -128,6 +133,24 @@ async function initializeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   const hasTier = platformCols.some((c) => c.name === 'tier');
   if (!hasTier) {
     await db.execAsync("ALTER TABLE platforms ADD COLUMN tier TEXT NOT NULL DEFAULT 'subscription';");
+  }
+
+  // Safe migration for synced metadata columns on social_recommendations (PBI-08)
+  const recCols = await db.getAllAsync<{ name: string }>(
+    'PRAGMA table_info(social_recommendations);'
+  );
+  const recColNames = new Set(recCols.map((c) => c.name));
+  if (!recColNames.has('genres')) {
+    await db.execAsync('ALTER TABLE social_recommendations ADD COLUMN genres TEXT;');
+  }
+  if (!recColNames.has('total_seasons')) {
+    await db.execAsync('ALTER TABLE social_recommendations ADD COLUMN total_seasons INTEGER;');
+  }
+  if (!recColNames.has('avg_episode_min')) {
+    await db.execAsync('ALTER TABLE social_recommendations ADD COLUMN avg_episode_min INTEGER;');
+  }
+  if (!recColNames.has('poster_url')) {
+    await db.execAsync('ALTER TABLE social_recommendations ADD COLUMN poster_url TEXT;');
   }
 
   // Idempotent cleanup of stale TVmaze or legacy 'tmdb:<digits>' rows when a modern

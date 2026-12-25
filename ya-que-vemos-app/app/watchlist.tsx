@@ -11,7 +11,9 @@ import {
 import { AppHeader } from '../src/components/AppHeader';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
+import { useAuth } from '../src/context/AuthContext';
 import { localStoreRepository } from '../src/data/localStoreRepository';
+import { pushProfile, softDeleteWatchlistItem } from '../src/data/syncService';
 import { DEFAULT_TRIP_MINUTES, QUICK_TIME_CHIPS } from '../src/domain/timeFilter';
 import type { WatchlistItem } from '../src/domain/types';
 import {
@@ -26,6 +28,17 @@ import {
 
 export default function WatchlistScreen() {
   const router = useRouter();
+  const {
+    user,
+    displayName,
+    syncing,
+    importingGuest,
+    pendingGuestImport,
+    lastSyncedAt,
+    syncNow,
+    importGuestDataToAccount,
+    dismissGuestImport,
+  } = useAuth();
   const [items, setItems] = useState<WatchlistItem[]>([]);
   const [defaultTripMin, setDefaultTripMin] = useState<number>(DEFAULT_TRIP_MINUTES);
   const [loading, setLoading] = useState(true);
@@ -48,13 +61,16 @@ export default function WatchlistScreen() {
   const handleSetDefaultTrip = async (minutes: number) => {
     const saved = await localStoreRepository.setDefaultTripMinutes(minutes);
     setDefaultTripMin(saved);
+    if (user) {
+      void pushProfile(user.id, { defaultTripMin: saved });
+    }
     setFeedback(`Trayecto habitual guardado: ${saved} min`);
   };
 
   useFocusEffect(
     useCallback(() => {
       loadWatchlist();
-    }, [loadWatchlist])
+    }, [loadWatchlist, user?.id, lastSyncedAt])
   );
 
   const handleOpenItem = (item: WatchlistItem) => {
@@ -76,7 +92,27 @@ export default function WatchlistScreen() {
 
   const handleRemove = async (id: string) => {
     await localStoreRepository.removeFromWatchlist(id);
+    if (user) {
+      void softDeleteWatchlistItem(user.id, id);
+    }
     setFeedback('Eliminado de tu lista Para Ver');
+    await loadWatchlist();
+  };
+
+  const handleQuickSync = async () => {
+    const ok = await syncNow();
+    setFeedback(
+      ok
+        ? 'Datos sincronizados con tu cuenta'
+        : 'No se pudo sincronizar ahora; tus datos locales siguen guardados'
+    );
+  };
+
+  const handleImportGuest = async () => {
+    const result = await importGuestDataToAccount();
+    setFeedback(
+      `Importados: ${result.importedWatchlist} en Para Ver y ${result.importedRecommendations} en Recomendadas`
+    );
     await loadWatchlist();
   };
 
@@ -88,6 +124,100 @@ export default function WatchlistScreen() {
         <Text style={styles.subtitle}>
           Capítulos y series guardadas localmente para tu próximo trayecto
         </Text>
+
+        <View style={styles.accountCard}>
+          <Text style={styles.prefTitle}>Mi cuenta y sincronización</Text>
+          {user ? (
+            <>
+              <Text style={styles.accountMeta}>
+                {displayName ? `${displayName} • ${user.email}` : user.email}
+              </Text>
+              {pendingGuestImport ? (
+                <View style={styles.importBox}>
+                  <Text style={styles.importTitle}>
+                    ¿Importar tus guardados del modo invitado?
+                  </Text>
+                  <Text style={styles.importMeta}>
+                    {`${pendingGuestImport.watchlist.length} en Para Ver • ${pendingGuestImport.recommendations.length} en Recomendadas`}
+                  </Text>
+                  <View style={styles.accountBtnRow}>
+                    <Pressable
+                      onPress={dismissGuestImport}
+                      disabled={importingGuest}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.accountActionBtn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.prefChipText}>Descartar</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleImportGuest}
+                      disabled={importingGuest}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.accountActionBtnPrimary,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.prefChipText}>
+                        {importingGuest ? 'Importando...' : 'Importar'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+              <View style={styles.accountBtnRow}>
+                <Pressable
+                  onPress={handleQuickSync}
+                  disabled={syncing}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sincronizar datos con mi cuenta"
+                  style={({ pressed }) => [
+                    styles.accountActionBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.prefChipText}>
+                    {syncing ? 'Sincronizando...' : 'Sincronizar'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/auth')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Abrir configuración de mi cuenta"
+                  style={({ pressed }) => [
+                    styles.accountActionBtnPrimary,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.prefChipText}>{'Mi cuenta ›'}</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.prefHint}>
+                Estás en modo invitado local. Inicia sesión para sincronizar tus listas
+                entre dispositivos.
+              </Text>
+              <Pressable
+                onPress={() => router.push('/auth')}
+                accessibilityRole="button"
+                accessibilityLabel="Iniciar sesión o crear cuenta"
+                style={({ pressed }) => [
+                  styles.accountActionBtnPrimary,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.prefChipText}>
+                  {'Iniciar sesión / Crear cuenta ›'}
+                </Text>
+              </Pressable>
+            </>
+          )}
+        </View>
 
         <View style={styles.prefCard}>
           <Text style={styles.prefTitle}>Mi trayecto habitual</Text>
@@ -370,6 +500,66 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     color: colors.mutedText,
+    textAlign: 'center',
+  },
+  accountCard: {
+    backgroundColor: colors.iceWhite,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  accountMeta: {
+    fontFamily: fonts.label,
+    fontSize: 13,
+    color: colors.midnightBlue,
+    textAlign: 'center',
+  },
+  accountBtnRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  accountActionBtn: {
+    flex: 1,
+    minHeight: ergonomics.minTouchSize,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    backgroundColor: colors.iceWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  accountActionBtnPrimary: {
+    flex: 1,
+    minHeight: ergonomics.minTouchSize,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.midnightBlue,
+    backgroundColor: colors.lightCyan,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  importBox: {
+    backgroundColor: '#EAFBF1',
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
+    padding: spacing.sm + 2,
+    gap: spacing.xs + 2,
+  },
+  importTitle: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
+    color: colors.midnightBlue,
+    textAlign: 'center',
+  },
+  importMeta: {
+    fontFamily: fonts.label,
+    fontSize: 12,
+    color: colors.midnightBlue,
     textAlign: 'center',
   },
 });
