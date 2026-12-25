@@ -13,8 +13,13 @@ import { AddRecommendationModal } from '../src/components/AddRecommendationModal
 import { AppHeader } from '../src/components/AppHeader';
 import { FeedbackBanner, type BannerVariant } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
+import { useAuth } from '../src/context/AuthContext';
 import { catalogRepository } from '../src/data/hybridCatalogRepository';
 import { localStoreRepository } from '../src/data/localStoreRepository';
+import {
+  pushRecommendation,
+  softDeleteRecommendation,
+} from '../src/data/syncService';
 import type { Series, SocialRecommendation } from '../src/domain/types';
 import {
   colors,
@@ -33,6 +38,7 @@ interface BannerState {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { user, lastSyncedAt } = useAuth();
   const [query, setQuery] = useState('');
   const [recommendations, setRecommendations] = useState<SocialRecommendation[]>([]);
   const [catalogSeries, setCatalogSeries] = useState<Series[]>([]);
@@ -58,7 +64,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
-    }, [loadData])
+    }, [loadData, user?.id, lastSyncedAt])
   );
 
   const handleSearch = () => {
@@ -87,7 +93,10 @@ export default function HomeScreen() {
     recommendedBy: string;
     note: string | null;
   }) => {
-    await localStoreRepository.addRecommendation(data);
+    const created = await localStoreRepository.addRecommendation(data);
+    if (user) {
+      void pushRecommendation(user.id, created);
+    }
     await loadData();
     setBanner({
       variant: 'mint',
@@ -107,6 +116,9 @@ export default function HomeScreen() {
           style: 'destructive',
           onPress: async () => {
             await localStoreRepository.deleteRecommendation(rec.id);
+            if (user) {
+              void softDeleteRecommendation(user.id, rec.id);
+            }
             await loadData();
             setBanner({
               variant: 'lilac',
