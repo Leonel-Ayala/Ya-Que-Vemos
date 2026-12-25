@@ -156,4 +156,43 @@ describe('catalogMappers (Multi-content + Robust CL Providers)', () => {
     expect(dark?.series.id).toBe('dark');
     expect(dark?.series.source).toBe('seed');
   });
+
+  it('deduplicates series vs anime under tv bucket, prefers richer local duplicate, and keeps movie separate', () => {
+    const staleLegacyTmdbSeries = makeResult('tmdb:123', 'Dragon Ball Super', 'tmdb', 'series');
+    const freshTmdbAnime: SeriesSearchResult = {
+      ...makeResult('tmdb:tv:62715', 'Dragon Ball Super', 'tmdb', 'anime'),
+      platforms: buildPlatformMatrix(SEED_PLATFORMS, [
+        {
+          seriesId: 'tmdb:tv:62715',
+          platformId: 'crunchyroll',
+          region: 'CL',
+          isAvailable: true,
+          seriesDeepUrl: null,
+          verifiedAt: 2,
+        },
+      ]),
+    };
+    const movieSameTitle = makeResult('tmdb:movie:999', 'Dragon Ball Super', 'tmdb', 'movie');
+
+    const mergedRemote = mergeCatalogResults(
+      [staleLegacyTmdbSeries],
+      [freshTmdbAnime, movieSameTitle]
+    );
+    expect(mergedRemote).toHaveLength(2);
+    const tvEntry = mergedRemote.find((m) => m.series.mediaType !== 'movie');
+    expect(tvEntry?.series.id).toBe('tmdb:tv:62715');
+    expect(tvEntry?.series.mediaType).toBe('anime');
+    expect(mergedRemote.some((m) => m.series.id === 'tmdb:movie:999')).toBe(true);
+
+    // Among two local duplicates of the same source, keep the one with available platforms
+    const mergedLocalOnly = mergeCatalogResults(
+      [staleLegacyTmdbSeries, freshTmdbAnime],
+      []
+    );
+    expect(mergedLocalOnly).toHaveLength(1);
+    expect(mergedLocalOnly[0].series.id).toBe('tmdb:tv:62715');
+    expect(
+      mergedLocalOnly[0].platforms.find((p) => p.platform.id === 'crunchyroll')?.status
+    ).toBe('available');
+  });
 });

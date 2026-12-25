@@ -154,11 +154,18 @@ export function mapTmdbProviderToPlatformId(
   return mapTvmazeChannelToPlatformId(providerName);
 }
 
+function countAvailablePlatforms(entry: SeriesSearchResult): number {
+  return entry.platforms.filter((p) => p.status === 'available').length;
+}
+
 /**
- * Merges local and remote catalog results without duplicates (by normalizedTitle + mediaType).
+ * Merges local and remote catalog results without duplicates.
+ * Key groups 'series' and 'anime' under 'tv' so stale series rows and fresh anime rows
+ * for the same show collapse into one entry, while keeping 'movie' distinct.
  * Priority order: seed (Spanish curated + L1 links) > tmdb > tvmaze.
  * For equal priority, the first fresh remote result replaces a stale local cache entry,
- * without letting a lower-ranked duplicate inside remote overwrite it.
+ * without letting a lower-ranked duplicate inside remote overwrite it; among duplicate
+ * local entries of equal rank, the one with more available platforms (then newer updatedAt) wins.
  */
 export function mergeCatalogResults(
   local: SeriesSearchResult[],
@@ -167,7 +174,8 @@ export function mergeCatalogResults(
   const byKey = new Map<string, { item: SeriesSearchResult; fromRemote: boolean }>();
 
   const consider = (entry: SeriesSearchResult, fromRemote: boolean) => {
-    const key = `${entry.series.mediaType}:${entry.series.normalizedTitle}`;
+    const bucket = entry.series.mediaType === 'movie' ? 'movie' : 'tv';
+    const key = `${bucket}:${entry.series.normalizedTitle}`;
     const existing = byKey.get(key);
     if (!existing) {
       byKey.set(key, { item: entry, fromRemote });
@@ -175,11 +183,27 @@ export function mergeCatalogResults(
     }
     const existingRank = SOURCE_PRIORITY[existing.item.series.source];
     const incomingRank = SOURCE_PRIORITY[entry.series.source];
-    if (
-      incomingRank > existingRank ||
-      (incomingRank === existingRank && fromRemote && !existing.fromRemote)
-    ) {
+    if (incomingRank > existingRank) {
       byKey.set(key, { item: entry, fromRemote });
+      return;
+    }
+    if (incomingRank < existingRank) {
+      return;
+    }
+    if (fromRemote && !existing.fromRemote) {
+      byKey.set(key, { item: entry, fromRemote });
+      return;
+    }
+    if (!fromRemote && !existing.fromRemote) {
+      const existingAvail = countAvailablePlatforms(existing.item);
+      const incomingAvail = countAvailablePlatforms(entry);
+      if (
+        incomingAvail > existingAvail ||
+        (incomingAvail === existingAvail &&
+          entry.series.updatedAt > existing.item.series.updatedAt)
+      ) {
+        byKey.set(key, { item: entry, fromRemote });
+      }
     }
   };
 

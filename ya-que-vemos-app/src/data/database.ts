@@ -129,6 +129,24 @@ async function initializeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   if (!hasTier) {
     await db.execAsync("ALTER TABLE platforms ADD COLUMN tier TEXT NOT NULL DEFAULT 'subscription';");
   }
+
+  // Idempotent cleanup of stale TVmaze or legacy 'tmdb:<digits>' rows when a modern
+  // 'tmdb:tv:*' / 'tmdb:movie:*' counterpart exists for the same normalized_title.
+  await db.execAsync(`
+    DELETE FROM series
+    WHERE source != 'seed'
+      AND (
+        source = 'tvmaze'
+        OR (source = 'tmdb' AND id NOT LIKE 'tmdb:tv:%' AND id NOT LIKE 'tmdb:movie:%')
+      )
+      AND id NOT IN (SELECT series_id FROM watchlist_items)
+      AND EXISTS (
+        SELECT 1 FROM series modern
+        WHERE modern.normalized_title = series.normalized_title
+          AND modern.source = 'tmdb'
+          AND (modern.id LIKE 'tmdb:tv:%' OR modern.id LIKE 'tmdb:movie:%')
+      );
+  `);
 }
 
 async function seedDatabaseIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
