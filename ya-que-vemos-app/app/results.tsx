@@ -139,6 +139,7 @@ export default function ResultsScreen() {
                 onPress={() => setMediaFilter(chip.key)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
+                accessibilityLabel={`Filtrar por ${chip.label}`}
                 style={({ pressed }) => [
                   styles.filterChip,
                   active ? styles.filterChipActive : styles.filterChipIdle,
@@ -336,7 +337,7 @@ const styles = StyleSheet.create({
     color: colors.midnightBlue,
   },
   clearButton: {
-    minHeight: ergonomics.minTouchSize - 4,
+    minHeight: ergonomics.minTouchSize,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     flex: 1,
-    minHeight: 40,
+    minHeight: ergonomics.minTouchSize,
     borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',

@@ -12,6 +12,7 @@ import { AppHeader } from '../src/components/AppHeader';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
 import { localStoreRepository } from '../src/data/localStoreRepository';
+import { DEFAULT_TRIP_MINUTES, QUICK_TIME_CHIPS } from '../src/domain/timeFilter';
 import type { WatchlistItem } from '../src/domain/types';
 import {
   colors,
@@ -26,18 +27,29 @@ import {
 export default function WatchlistScreen() {
   const router = useRouter();
   const [items, setItems] = useState<WatchlistItem[]>([]);
+  const [defaultTripMin, setDefaultTripMin] = useState<number>(DEFAULT_TRIP_MINUTES);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadWatchlist = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await localStoreRepository.listWatchlist();
+      const [list, savedTripMin] = await Promise.all([
+        localStoreRepository.listWatchlist(),
+        localStoreRepository.getDefaultTripMinutes(),
+      ]);
       setItems(list);
+      setDefaultTripMin(savedTripMin);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleSetDefaultTrip = async (minutes: number) => {
+    const saved = await localStoreRepository.setDefaultTripMinutes(minutes);
+    setDefaultTripMin(saved);
+    setFeedback(`Trayecto habitual guardado: ${saved} min`);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -76,6 +88,34 @@ export default function WatchlistScreen() {
         <Text style={styles.subtitle}>
           Capítulos y series guardadas localmente para tu próximo trayecto
         </Text>
+
+        <View style={styles.prefCard}>
+          <Text style={styles.prefTitle}>Mi trayecto habitual</Text>
+          <View style={styles.prefChipsRow}>
+            {QUICK_TIME_CHIPS.map((chipMin) => {
+              const active = defaultTripMin === chipMin;
+              return (
+                <Pressable
+                  key={chipMin}
+                  onPress={() => handleSetDefaultTrip(chipMin)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Definir ${chipMin} minutos como trayecto habitual`}
+                  style={({ pressed }) => [
+                    styles.prefChip,
+                    active ? styles.prefChipActive : styles.prefChipIdle,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.prefChipText}>{`${chipMin} Min`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.prefHint}>
+            Se preselecciona al abrir ¿Cuánto Tiempo Tienes? incluso sin conexión
+          </Text>
+        </View>
 
         {feedback ? (
           <FeedbackBanner variant="lilac" message={feedback} />
@@ -269,7 +309,7 @@ const styles = StyleSheet.create({
   removeBtn: {
     alignSelf: 'flex-start',
     marginTop: spacing.xs,
-    minHeight: 36,
+    minHeight: ergonomics.minTouchSize,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -285,5 +325,51 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  prefCard: {
+    backgroundColor: colors.iceWhite,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  prefTitle: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 16,
+    color: colors.oceanBlue,
+    textAlign: 'center',
+  },
+  prefChipsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  prefChip: {
+    flex: 1,
+    minHeight: ergonomics.minTouchSize,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefChipActive: {
+    backgroundColor: colors.lightCyan,
+    borderColor: colors.oceanBlue,
+    borderWidth: 1.5,
+  },
+  prefChipIdle: {
+    backgroundColor: colors.iceWhite,
+    borderColor: colors.midnightBlue,
+  },
+  prefChipText: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
+    color: colors.midnightBlue,
+  },
+  prefHint: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.mutedText,
+    textAlign: 'center',
   },
 });

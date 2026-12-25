@@ -156,6 +156,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.push({ pathname: '/results', params: { q: '' } })}
             accessibilityRole="button"
+            accessibilityLabel={`Explorar catálogo local, ${catalogSeries.length} títulos`}
             style={({ pressed }) => [styles.quickLink, pressed && styles.pressed]}
           >
             <Text style={styles.quickLinkText}>{`Catálogo (${catalogSeries.length}) ›`}</Text>
@@ -164,6 +165,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.push('/watchlist')}
             accessibilityRole="button"
+            accessibilityLabel={`Abrir lista Para Ver, ${watchlistCount} guardados`}
             style={({ pressed }) => [styles.watchlistPill, pressed && styles.pressed]}
           >
             <Text style={styles.watchlistPillText}>{`Para Ver (${watchlistCount})`}</Text>
@@ -296,7 +298,7 @@ const styles = StyleSheet.create({
     color: colors.midnightBlue,
   },
   searchIconBtn: {
-    minHeight: ergonomics.minTouchSize - 4,
+    minHeight: ergonomics.minTouchSize,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     justifyContent: 'center',
@@ -314,7 +316,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   quickLink: {
-    minHeight: 40,
+    minHeight: ergonomics.minTouchSize,
     justifyContent: 'center',
     paddingVertical: 4,
   },
@@ -324,7 +326,7 @@ const styles = StyleSheet.create({
     color: colors.oceanBlue,
   },
   watchlistPill: {
-    minHeight: 38,
+    minHeight: ergonomics.minTouchSize,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.lightCyan,
@@ -388,9 +390,9 @@ const styles = StyleSheet.create({
     color: colors.iceWhite,
   },
   deleteBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(237, 248, 255, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',

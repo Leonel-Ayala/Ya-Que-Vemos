@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     color: colors.iceWhite,
   },
   copyBtn: {
-    minHeight: ergonomics.minTouchSize - 2,
+    minHeight: ergonomics.minTouchSize,
     backgroundColor: colors.iceWhite,
     borderWidth: 1,
     borderColor: colors.oceanBlue,

@@ -63,8 +63,8 @@ export function AppHeader({
             <Pressable
               onPress={onProfilePress}
               accessibilityRole="button"
-              accessibilityLabel="Perfil de usuario"
-              hitSlop={6}
+              accessibilityLabel="Abrir Para Ver y preferencias de trayecto"
+              hitSlop={8}
               style={({ pressed }) => [styles.profileBtn, pressed && styles.pressed]}
             >
               <View style={styles.avatarHead} />
@@ -119,9 +119,9 @@ const styles = StyleSheet.create({
     color: colors.iceWhite,
   },
   profileBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.profileBg,
     borderWidth: 1.5,
     borderColor: colors.iceWhite,
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   profileSpacer: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
   },
   avatarHead: {
     width: 14,

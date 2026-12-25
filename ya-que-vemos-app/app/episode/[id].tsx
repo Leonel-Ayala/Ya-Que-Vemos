@@ -47,10 +47,10 @@ export default function EpisodeDetailScreen() {
     ? params.platformId
     : 'netflix') as PlatformId;
   const parsedMinutes = Number(params.availableMinutes);
-  const availableMinutes =
-    Number.isFinite(parsedMinutes) && parsedMinutes > 0
-      ? parsedMinutes
-      : DEFAULT_TRIP_MINUTES;
+  const hasExplicitMinutes = Number.isFinite(parsedMinutes) && parsedMinutes > 0;
+  const [availableMinutes, setAvailableMinutes] = useState<number>(
+    hasExplicitMinutes ? parsedMinutes : DEFAULT_TRIP_MINUTES
+  );
 
   const [detail, setDetail] = useState<EpisodeDetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,10 +62,15 @@ export default function EpisodeDetailScreen() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    catalogRepository
-      .getEpisodeDetail(episodeId, platformId, 'CL')
-      .then(async (data) => {
+    Promise.all([
+      catalogRepository.getEpisodeDetail(episodeId, platformId, 'CL'),
+      hasExplicitMinutes
+        ? Promise.resolve(parsedMinutes)
+        : localStoreRepository.getDefaultTripMinutes(),
+    ])
+      .then(async ([data, resolvedMinutes]) => {
         if (!mounted) return;
+        setAvailableMinutes(resolvedMinutes);
         setDetail(data);
         if (data) {
           const saved = await localStoreRepository.isInWatchlist(
@@ -81,7 +86,7 @@ export default function EpisodeDetailScreen() {
     return () => {
       mounted = false;
     };
-  }, [episodeId, platformId]);
+  }, [episodeId, platformId, hasExplicitMinutes, parsedMinutes]);
 
   const openResolvedUrl = async (resolved: ResolvedDeepLink) => {
     try {

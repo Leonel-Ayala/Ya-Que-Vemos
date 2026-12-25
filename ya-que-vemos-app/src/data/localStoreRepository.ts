@@ -1,4 +1,8 @@
 import { normalizeSearchText } from '../domain/normalizeText';
+import {
+  DEFAULT_TRIP_MIN_PREF_KEY,
+  normalizeTripMinutes,
+} from '../domain/timeFilter';
 import type {
   MediaType,
   PlatformId,
@@ -245,6 +249,28 @@ export class LocalStoreRepository {
         episodeId
       );
     }
+  }
+
+  async getDefaultTripMinutes(): Promise<number> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{ value: string }>(
+      'SELECT value FROM user_preferences WHERE key = ?;',
+      DEFAULT_TRIP_MIN_PREF_KEY
+    );
+    return normalizeTripMinutes(row?.value);
+  }
+
+  async setDefaultTripMinutes(minutes: number): Promise<number> {
+    const normalized = normalizeTripMinutes(minutes);
+    const db = await getDatabase();
+    await db.runAsync(
+      `INSERT OR REPLACE INTO user_preferences (key, value, updated_at)
+       VALUES (?, ?, ?);`,
+      DEFAULT_TRIP_MIN_PREF_KEY,
+      String(normalized),
+      Date.now()
+    );
+    return normalized;
   }
 }
 
