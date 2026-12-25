@@ -2,6 +2,8 @@ import {
   buildCloudProfilePayload,
   buildCloudRecommendationPayload,
   buildCloudWatchlistPayload,
+  extractGuestImportCandidates,
+  filterNonDuplicateWatchlistImports,
   resolveEffectiveTripMinutes,
   sanitizeCloudPosterUrl,
   shouldResetLocalOnAccountChange,
@@ -79,5 +81,82 @@ describe('syncRules (PBI-08)', () => {
     expect(wl.platform_id).toBe('mercado_play');
     expect(wl.poster_url).toBe('https://image.tmdb.org/t/p/w342/p.jpg');
     expect(wl.deleted_at).toBeNull();
+  });
+
+  it('extracts only user-created guest items and skips duplicate cloud watchlist entries', () => {
+    const candidates = extractGuestImportCandidates(
+      [
+        {
+          id: 'rec-1',
+          seriesId: 'dark',
+          seriesTitle: 'Dark',
+          genres: 'Sci-Fi',
+          totalSeasons: 3,
+          avgEpisodeMin: 50,
+          posterUrl: null,
+          recommendedBy: 'Fran',
+          note: null,
+          createdAt: 1,
+        },
+        {
+          id: 'rec-custom-99',
+          seriesId: 'tmdb:tv:123',
+          seriesTitle: 'Severance',
+          genres: 'Thriller',
+          totalSeasons: 2,
+          avgEpisodeMin: 50,
+          posterUrl: null,
+          recommendedBy: 'Camila',
+          note: 'Buenísima',
+          createdAt: 2,
+        },
+      ],
+      [
+        {
+          id: 'wl-guest-1',
+          seriesId: 'dark',
+          seriesTitle: 'Dark',
+          posterUrl: null,
+          mediaType: 'series',
+          genres: 'Sci-Fi',
+          episodeId: 'dark-s1-e1',
+          seasonNumber: 1,
+          episodeNumber: 1,
+          episodeTitle: 'Secretos',
+          durationMin: 51,
+          platformId: 'netflix',
+          platformName: 'Netflix',
+          savedAt: 1,
+        },
+        {
+          id: 'wl-guest-2',
+          seriesId: 'tmdb:movie:240',
+          seriesTitle: 'El Padrino II',
+          posterUrl: null,
+          mediaType: 'movie',
+          genres: 'Crimen',
+          episodeId: 'tmdb:movie:240-s0-e1',
+          seasonNumber: 0,
+          episodeNumber: 1,
+          episodeTitle: 'El Padrino II',
+          durationMin: 202,
+          platformId: 'mercado_play',
+          platformName: 'Mercado Play',
+          savedAt: 2,
+        },
+      ],
+      new Set(['rec-1', 'rec-2', 'rec-3'])
+    );
+
+    expect(candidates.recommendations.map((r) => r.id)).toEqual(['rec-custom-99']);
+    expect(candidates.watchlist).toHaveLength(2);
+
+    const unique = filterNonDuplicateWatchlistImports(candidates.watchlist, [
+      {
+        ...candidates.watchlist[0],
+        id: 'wl-cloud-1',
+      },
+    ]);
+    expect(unique.map((item) => item.id)).toEqual(['wl-guest-2']);
   });
 });

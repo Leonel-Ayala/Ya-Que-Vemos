@@ -41,6 +41,8 @@ export default function AuthScreen() {
     displayName,
     loading,
     syncing,
+    importingGuest,
+    pendingGuestImport,
     lastSyncedAt,
     syncError,
     isConfigured,
@@ -48,6 +50,8 @@ export default function AuthScreen() {
     signUp,
     signOut,
     syncNow,
+    importGuestDataToAccount,
+    dismissGuestImport,
     updateDisplayName,
   } = useAuth();
 
@@ -147,6 +151,15 @@ export default function AuthScreen() {
     );
   };
 
+  const handleImportGuest = async () => {
+    const result = await importGuestDataToAccount();
+    setNotice({
+      variant: 'mint',
+      message: 'Guardados locales importados a tu cuenta',
+      detail: `${result.importedWatchlist} en Para Ver • ${result.importedRecommendations} en Recomendadas`,
+    });
+  };
+
   const handleConfirmSignOut = () => {
     Alert.alert(
       'Cerrar sesión',
@@ -208,6 +221,41 @@ export default function AuthScreen() {
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Sesión activa</Text>
               <Text style={styles.emailText}>{user.email ?? 'Cuenta autenticada'}</Text>
+
+              {pendingGuestImport ? (
+                <View style={styles.importCard}>
+                  <Text style={styles.importTitle}>
+                    ¿Importar tus guardados del modo invitado?
+                  </Text>
+                  <Text style={styles.importMeta}>
+                    {`${pendingGuestImport.watchlist.length} en Para Ver • ${pendingGuestImport.recommendations.length} en Recomendadas`}
+                  </Text>
+                  <Pressable
+                    onPress={handleImportGuest}
+                    disabled={importingGuest}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {importingGuest ? 'Importando...' : 'Importar a mi cuenta'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={dismissGuestImport}
+                    disabled={importingGuest}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.secondaryBtnText}>Descartar</Text>
+                  </Pressable>
+                </View>
+              ) : null}
 
               <View style={styles.statusBox}>
                 <Text style={styles.statusLabel}>
@@ -429,6 +477,26 @@ const styles = StyleSheet.create({
     borderColor: colors.cardBorder,
     padding: spacing.md,
     gap: 4,
+  },
+  importCard: {
+    backgroundColor: '#EAFBF1',
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  importTitle: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 14,
+    color: colors.midnightBlue,
+    textAlign: 'center',
+  },
+  importMeta: {
+    fontFamily: fonts.label,
+    fontSize: 12,
+    color: colors.midnightBlue,
+    textAlign: 'center',
   },
   statusLabel: {
     fontFamily: fonts.titleSemiBold,

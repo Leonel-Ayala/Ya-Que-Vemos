@@ -176,3 +176,39 @@ export function buildCloudWatchlistPayload(
     deleted_at: null,
   };
 }
+
+export interface GuestImportCandidates {
+  recommendations: SocialRecommendation[];
+  watchlist: WatchlistItem[];
+}
+
+/**
+ * Selects only user-created guest rows (excluding initial seed recommendations)
+ * to offer an optional one-tap import after signing in or signing up.
+ */
+export function extractGuestImportCandidates(
+  recommendations: SocialRecommendation[],
+  watchlist: WatchlistItem[],
+  seedRecommendationIds: ReadonlySet<string>
+): GuestImportCandidates {
+  return {
+    recommendations: recommendations.filter((rec) => !seedRecommendationIds.has(rec.id)),
+    watchlist: [...watchlist],
+  };
+}
+
+/**
+ * Skips guest watchlist items already present in the signed-in cloud account
+ * (matched by seriesId + episodeId).
+ */
+export function filterNonDuplicateWatchlistImports(
+  guestItems: WatchlistItem[],
+  existingCloudItems: WatchlistItem[]
+): WatchlistItem[] {
+  const existingKeys = new Set(
+    existingCloudItems.map((item) => `${item.seriesId}::${item.episodeId ?? 'SERIES'}`)
+  );
+  return guestItems.filter(
+    (item) => !existingKeys.has(`${item.seriesId}::${item.episodeId ?? 'SERIES'}`)
+  );
+}

@@ -8,10 +8,21 @@ import React, {
   useState,
 } from 'react';
 import { mapSupabaseAuthError } from '../domain/authRules';
-import { shouldResetLocalOnAccountChange } from '../domain/syncRules';
+import {
+  extractGuestImportCandidates,
+  filterNonDuplicateWatchlistImports,
+  shouldResetLocalOnAccountChange,
+  type GuestImportCandidates,
+} from '../domain/syncRules';
 import { localStoreRepository } from '../data/localStoreRepository';
+import { SEED_RECOMMENDATIONS } from '../data/seedData';
 import { getSupabaseClient, isSupabaseConfigured } from '../data/supabaseClient';
-import { pushProfile, syncDownUserData } from '../data/syncService';
+import {
+  pushProfile,
+  pushRecommendation,
+  pushWatchlistItem,
+  syncDownUserData,
+} from '../data/syncService';
 
 export interface AuthActionResult {
   ok: boolean;
@@ -19,11 +30,18 @@ export interface AuthActionResult {
   needsEmailConfirmation?: boolean;
 }
 
+export interface GuestImportResult {
+  importedRecommendations: number;
+  importedWatchlist: number;
+}
+
 interface AuthContextValue {
   user: User | null;
   displayName: string | null;
   loading: boolean;
   syncing: boolean;
+  importingGuest: boolean;
+  pendingGuestImport: GuestImportCandidates | null;
   lastSyncedAt: number | null;
   syncError: string | null;
   isConfigured: boolean;
@@ -35,9 +53,12 @@ interface AuthContextValue {
   ) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<boolean>;
+  importGuestDataToAccount: () => Promise<GuestImportResult>;
+  dismissGuestImport: () => void;
   updateDisplayName: (displayName: string) => Promise<boolean>;
 }
 
+const SEED_REC_IDS = new Set(SEED_RECOMMENDATIONS.map((r) => r.id));
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -46,12 +67,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(isConfigured);
   const [syncing, setSyncing] = useState(false);
+  const [importingGuest, setImportingGuest] = useState(false);
+  const [pendingGuestImport, setPendingGuestImport] =
+    useState<GuestImportCandidates | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncInFlightRef = useRef(false);
 
   const runSyncDown = useCallback(
-    async (userId: string, fallbackName?: string | null): Promise<boolean> => {
+    async (
+      userId: string,
+      fallbackName?: string | null,
+      captureGuestSnapshot = false
+    ): Promise<boolean> => {
       if (syncInFlightRef.current) {
         return false;
       }
@@ -60,6 +88,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSyncError(null);
       try {
         const previousOwner = await localStoreRepository.getActiveUserId();
+        if (captureGuestSnapshot && previousOwner === null) {
+          const [localRecs, localWl] = await Promise.all([
+            localStoreRepository.listRecommendations(),
+            localStoreRepository.listWatchlist(),
+          ]);
+          const candidates = extractGuestImportCandidates(
+            localRecs,
+            localWl,
+            SEED_REC_IDS
+          );
+          if (
+            candidates.recommendations.length > 0 ||
+            candidates.watchlist.length > 0
+          ) {
+            setPendingGuestImport(candidates);
+          } else {
+            setPendingGuestImport(null);
+          }
+        }
         if (shouldResetLocalOnAccountChange(previousOwner, userId)) {
           await localStoreRepository.resetLocalAccountDataToGuest();
         }
@@ -145,7 +192,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
       setUser(data.user);
-      await runSyncDown(data.user.id);
+      await runSyncDown(data.user.id, undefined, true);
       return { ok: true };
     },
     [runSyncDown]
@@ -182,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, needsEmailConfirmation: true };
       }
       setUser(data.user);
-      await runSyncDown(data.user.id, trimmedName);
+      await runSyncDown(data.user.id, trimmedName, true);
       return { ok: true };
     },
     [runSyncDown]
@@ -196,6 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await localStoreRepository.resetLocalAccountDataToGuest();
     setUser(null);
     setDisplayName(null);
+    setPendingGuestImport(null);
     setLastSyncedAt(null);
     setSyncError(null);
   }, []);
@@ -204,6 +252,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return false;
     return runSyncDown(user.id);
   }, [user, runSyncDown]);
+
+  const importGuestDataToAccount = useCallback(async (): Promise<GuestImportResult> => {
+    if (!user || !pendingGuestImport) {
+      return { importedRecommendations: 0, importedWatchlist: 0 };
+    }
+    setImportingGuest(true);
+    setSyncError(null);
+    try {
+      const existingCloudWatchlist = await localStoreRepository.listWatchlist();
+      const uniqueWatchlist = filterNonDuplicateWatchlistImports(
+        pendingGuestImport.watchlist,
+        existingCloudWatchlist
+      );
+
+      let importedRecommendations = 0;
+      for (const rec of pendingGuestImport.recommendations) {
+        const ok = await pushRecommendation(user.id, rec);
+        if (ok) importedRecommendations += 1;
+      }
+
+      let importedWatchlist = 0;
+      for (const item of uniqueWatchlist) {
+        const ok = await pushWatchlistItem(user.id, item);
+        if (ok) importedWatchlist += 1;
+      }
+
+      setPendingGuestImport(null);
+      await runSyncDown(user.id);
+      return { importedRecommendations, importedWatchlist };
+    } catch {
+      setSyncError('No pudimos importar tus guardados locales. Intenta nuevamente.');
+      return { importedRecommendations: 0, importedWatchlist: 0 };
+    } finally {
+      setImportingGuest(false);
+    }
+  }, [user, pendingGuestImport, runSyncDown]);
+
+  const dismissGuestImport = useCallback(() => {
+    setPendingGuestImport(null);
+  }, []);
 
   const updateDisplayName = useCallback(
     async (newName: string): Promise<boolean> => {
@@ -228,6 +316,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName,
         loading,
         syncing,
+        importingGuest,
+        pendingGuestImport,
         lastSyncedAt,
         syncError,
         isConfigured,
@@ -235,6 +325,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUp,
         signOut,
         syncNow,
+        importGuestDataToAccount,
+        dismissGuestImport,
         updateDisplayName,
       }}
     >
