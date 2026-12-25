@@ -123,6 +123,9 @@ export function AddRecommendationModal({
                     <Pressable
                       key={item.id}
                       onPress={() => setSeriesTitle(item.title)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Usar sugerencia ${item.title}`}
+                      hitSlop={4}
                       style={({ pressed }) => [
                         styles.suggestionChip,
                         pressed && styles.pressed,
@@ -260,6 +263,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   suggestionChip: {
+    minHeight: 40,
+    justifyContent: 'center',
     backgroundColor: colors.lightCyan,
     borderWidth: 1,
     borderColor: colors.oceanBlue,
@@ -292,7 +297,7 @@ const styles = StyleSheet.create({
     color: colors.midnightBlue,
   },
   cancelBtn: {
-    minHeight: ergonomics.minTouchSize - 2,
+    minHeight: ergonomics.minTouchSize,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.mutedText,

@@ -3,14 +3,20 @@
     "name": "Ya, ¿Qué Vemos?",
     "slug": "ya-que-vemos",
     "scheme": "yaquevemos",
-    "version": "0.1.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "cl.leonelayala.yaquevemos",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "cl.leonelayala.yaquevemos",
+      "permissions": [],
       "adaptiveIcon": {
         "backgroundColor": "#026897",
         "foregroundImage": "./assets/android-icon-foreground.png",

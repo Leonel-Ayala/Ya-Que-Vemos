@@ -14,6 +14,7 @@ import { EpisodeRow } from '../src/components/EpisodeRow';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeasonSelector } from '../src/components/SeasonSelector';
 import { catalogRepository } from '../src/data/hybridCatalogRepository';
+import { localStoreRepository } from '../src/data/localStoreRepository';
 import {
   classifyEpisodesByTime,
   DEFAULT_TRIP_MINUTES,
@@ -47,6 +48,8 @@ export default function TimeFilterScreen() {
     : 'netflix') as PlatformId;
 
   const [minutes, setMinutes] = useState<number>(DEFAULT_TRIP_MINUTES);
+  const [defaultMinutes, setDefaultMinutes] = useState<number>(DEFAULT_TRIP_MINUTES);
+  const [prefBanner, setPrefBanner] = useState<string | null>(null);
   const [series, setSeries] = useState<Series | null>(null);
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [seasons, setSeasons] = useState<SeasonWithEpisodes[]>([]);
@@ -60,16 +63,20 @@ export default function TimeFilterScreen() {
       setLoading(true);
       setLoadError(null);
       try {
-        const [seriesData, seasonsData, platforms] = await Promise.all([
-          catalogRepository.getSeriesById(seriesId),
-          catalogRepository.getSeasonsWithEpisodes(seriesId),
-          catalogRepository.getAllPlatforms(),
-        ]);
+        const [seriesData, seasonsData, platforms, savedDefaultMin] =
+          await Promise.all([
+            catalogRepository.getSeriesById(seriesId),
+            catalogRepository.getSeasonsWithEpisodes(seriesId),
+            catalogRepository.getAllPlatforms(),
+            localStoreRepository.getDefaultTripMinutes(),
+          ]);
         if (!mounted) return;
         setSeries(seriesData);
         setSeasons(seasonsData);
         setSelectedSeasonId(seasonsData[0]?.season.id ?? '');
         setPlatform(platforms.find((p) => p.id === platformId) ?? null);
+        setDefaultMinutes(savedDefaultMin);
+        setMinutes(savedDefaultMin);
       } catch {
         if (mounted) {
           setLoadError(
@@ -103,6 +110,12 @@ export default function TimeFilterScreen() {
     () => classified.filter((ep) => ep.fits).length,
     [classified]
   );
+
+  const handleSaveDefaultMinutes = async () => {
+    const saved = await localStoreRepository.setDefaultTripMinutes(minutes);
+    setDefaultMinutes(saved);
+    setPrefBanner(`Trayecto habitual guardado en ${saved} min`);
+  };
 
   const handleSelectEpisode = (episode: EpisodeWithFit) => {
     router.push({
@@ -198,6 +211,33 @@ export default function TimeFilterScreen() {
               })}
             </View>
 
+            <View style={styles.prefWrap}>
+              {minutes === defaultMinutes ? (
+                <View style={styles.prefSavedBadge}>
+                  <Text style={styles.prefSavedText}>
+                    {`★ Trayecto habitual guardado (${defaultMinutes} min)`}
+                  </Text>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={handleSaveDefaultMinutes}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Guardar ${minutes} minutos como trayecto habitual`}
+                  style={({ pressed }) => [
+                    styles.prefSaveBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.prefSaveBtnText}>
+                    {`Guardar ${minutes} min como trayecto habitual`}
+                  </Text>
+                </Pressable>
+              )}
+              {prefBanner ? (
+                <FeedbackBanner variant="mint" message={prefBanner} />
+              ) : null}
+            </View>
+
             <Text style={styles.contextHeading}>
               <Text style={styles.contextSeries}>{`${series.title} • `}</Text>
               <Text style={{ color: brandColor }}>{platform.name}</Text>
@@ -213,7 +253,7 @@ export default function TimeFilterScreen() {
 
             <View style={styles.listHeader}>
               <Text style={styles.listTitle}>{isMovie ? '¿Te alcanza?' : 'Te alcanzan:'}</Text>
-              <Text style={styles.listSummary}>
+              <Text style={styles.listSummary} accessibilityLiveRegion="polite">
                 {isMovie
                   ? classified[0]?.fits
                     ? 'La película cabe completa en tu tiempo'
@@ -353,5 +393,42 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.82,
+  },
+  prefWrap: {
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  prefSavedBadge: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.iceWhite,
+    borderWidth: 1,
+    borderColor: colors.mintGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefSavedText: {
+    fontFamily: fonts.label,
+    fontSize: fontSizes.label,
+    color: colors.midnightBlue,
+    textAlign: 'center',
+  },
+  prefSaveBtn: {
+    minHeight: ergonomics.minTouchSize,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.iceWhite,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefSaveBtnText: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
+    color: colors.midnightBlue,
+    textAlign: 'center',
   },
 });

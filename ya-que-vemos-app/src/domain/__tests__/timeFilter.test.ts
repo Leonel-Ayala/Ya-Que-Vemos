@@ -1,6 +1,10 @@
 import {
   classifyEpisodesByTime,
+  DEFAULT_TRIP_MINUTES,
   evaluateEpisodeTime,
+  MAX_TRIP_MINUTES,
+  MIN_TRIP_MINUTES,
+  normalizeTripMinutes,
   QUICK_TIME_CHIPS,
 } from '../timeFilter';
 import type { Episode } from '../types';
@@ -46,5 +50,18 @@ describe('timeFilter (INV-02)', () => {
       fits: false,
       label: 'No alcanza tu tiempo',
     });
+  });
+
+  it('normalizes and clamps persisted default trip duration safely', () => {
+    expect(normalizeTripMinutes(45)).toBe(45);
+    expect(normalizeTripMinutes('90')).toBe(90);
+    expect(normalizeTripMinutes(45.6)).toBe(46);
+    expect(normalizeTripMinutes(5)).toBe(MIN_TRIP_MINUTES);
+    expect(normalizeTripMinutes(300)).toBe(MAX_TRIP_MINUTES);
+    expect(normalizeTripMinutes(null)).toBe(DEFAULT_TRIP_MINUTES);
+    expect(normalizeTripMinutes(undefined)).toBe(DEFAULT_TRIP_MINUTES);
+    expect(normalizeTripMinutes('')).toBe(DEFAULT_TRIP_MINUTES);
+    expect(normalizeTripMinutes('abc')).toBe(DEFAULT_TRIP_MINUTES);
+    expect(normalizeTripMinutes(Number.NaN)).toBe(DEFAULT_TRIP_MINUTES);
   });
 });

@@ -2,7 +2,7 @@
 
 **Ya, ¿Qué Vemos?** es una aplicación móvil diseñada para eliminar la fatiga de decisión y optimizar el tiempo de descanso o traslado diario. Centraliza recomendaciones sociales, filtra qué capítulos **caben completos** en el tiempo real disponible del usuario, muestra siempre todas las plataformas de streaming (dejando las no disponibles en estado `disabled`, nunca ocultas) y redirige mediante una cascada segura de *deep linking* al capítulo o ficha oficial de la plataforma correspondiente.
 
-> **Estado actual del proyecto:** **Cortes Verticales 1, 2 y 3 implementados** (`SPIKE-01`, `PBI-01` a `PBI-06`) en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) — catálogo híbrido en vivo (TVmaze hoy sin API key + TMDB vía BFF listo).
+> **Estado actual del proyecto:** **Cortes Verticales 1, 2, 3 y 4 implementados** (`SPIKE-01`, `PBI-01` a `PBI-07`) en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) — catálogo híbrido en vivo (TMDB vía BFF + fallback TVmaze), preferencia persistente de trayecto, accesibilidad y configuración EAS `preview`.
 
 ---
 
@@ -29,6 +29,7 @@
 - **Filtro por tiempo real de trayecto (`PBI-02`):** *slider* continuo + chips de selección rápida (`30m`, `45m`, `60m`, `90m`) que clasifican qué capítulos caben completos (Verde Menta `#7DD3A5` + `▶`) frente a los que exceden el tiempo (Rojo Coral `#FF8FA3` + borde punteado).
 - **Detalle limpio y *deep linking* seguro (`PBI-03`, `ADR-02`):** etiqueta plana de plataforma (sin apariencia de botón), jerarquía exclusiva del CTA `Reproducir Ahora` en Azul Océano (`#026897`) y redirección segura en cascada de 3 niveles con *allowlist* HTTPS oficial.
 - **Recomendaciones sociales y lista `Para Ver` (`PBI-04`, `PBI-05`):** trazabilidad social (*"Vía Fran"*, *"Vía Fabiola"*, *"Vía Camilo"*), alta `+ Añade tu recomendación` y persistencia local *offline-first* en SQLite.
+- **Preferencias, accesibilidad y distribución (`PBI-07`):** tiempo habitual de trayecto persistente (`default_trip_min`), áreas táctiles `≥ 48 dp`, *subpath imports* de fuentes (`1236` módulos, `2.8 MB` HBC), permisos Android vacíos (`[]`) y perfil `preview` en [`ya-que-vemos-app/eas.json`](ya-que-vemos-app/eas.json).
 - **Cero estímulos invasivos (`INV-04`):** sin tráilers con reproducción automática ni audio intrusivo.
 
 ---
@@ -94,10 +95,11 @@ Ya,¿Que Vemos/
    ```
    *(Si tu Wi-Fi bloquea conexiones LAN, usa `npx expo start --tunnel`).*
 3. Escanea el código QR con **Expo Go** (Android) o la cámara (iOS) para abrir la app con *Fast Refresh*.
-4. Comandos de verificación automatizada:
+4. Comandos de verificación automatizada y build instalable:
    ```powershell
-   npm run typecheck   # tsc --noEmit
-   npm test            # Jest (5 suites / 13 tests)
+   npm run typecheck                             # tsc --noEmit
+   npm test -- --watchAll=false                  # Jest (8 suites / 31 tests)
+   npx eas-cli build --profile preview --platform android   # APK interno (opcional)
    ```
 
 *(Detalle completo en [`docs/stack-tecnologico.md`](docs/stack-tecnologico.md)).*

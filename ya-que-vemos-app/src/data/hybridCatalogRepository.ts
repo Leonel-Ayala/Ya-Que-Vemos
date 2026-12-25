@@ -83,7 +83,7 @@ export class HybridCatalogRepository implements CatalogRepository {
               ? 'tv'
               : 'all';
         const remoteEntries = await searchTmdbViaBff(trimmed, region, bffType);
-        await cacheRemoteSeriesBatch(remoteEntries);
+        await cacheRemoteSeriesBatch(remoteEntries, region);
         const nonTvmazeLocal = localItems.filter((item) => item.series.source !== 'tvmaze');
         return {
           items: mergeCatalogResults(nonTvmazeLocal, toSearchResults(remoteEntries)),
@@ -100,7 +100,7 @@ export class HybridCatalogRepository implements CatalogRepository {
     // Immediate live catalog without API key via TVmaze
     try {
       const remoteEntries = await searchTvmaze(trimmed, platforms, region);
-      await cacheRemoteSeriesBatch(remoteEntries);
+      await cacheRemoteSeriesBatch(remoteEntries, region);
       return {
         items: mergeCatalogResults(localItems, toSearchResults(remoteEntries)),
         meta: {

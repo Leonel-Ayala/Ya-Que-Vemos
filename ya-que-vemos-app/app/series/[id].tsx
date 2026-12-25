@@ -13,13 +13,13 @@ import { PlatformSelector } from '../../src/components/PlatformSelector';
 import { SeriesPoster } from '../../src/components/SeriesPoster';
 import { catalogRepository } from '../../src/data/hybridCatalogRepository';
 import type { MediaType, PlatformAvailabilityItem, Series } from '../../src/domain/types';
+import { colors, fonts, fontSizes, radii, spacing } from '../../src/theme/tokens';
 
 const MEDIA_BADGES: Record<MediaType, { label: string; bg: string }> = {
-  series: { label: 'Serie', bg: '#94EBFF' },
-  anime: { label: 'Anime', bg: '#BDB2FF' },
-  movie: { label: 'Película', bg: '#FDE047' },
+  series: { label: 'Serie', bg: colors.lightCyan },
+  anime: { label: 'Anime', bg: colors.softLilac },
+  movie: { label: 'Película', bg: colors.sandYellow },
 };
-import { colors, fonts, fontSizes, radii, spacing } from '../../src/theme/tokens';
 
 export default function SeriesDetailScreen() {
   const router = useRouter();
