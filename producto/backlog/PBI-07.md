@@ -38,4 +38,4 @@
   - Optimización de fuentes en `app/_layout.tsx`: *subpath imports* solo para los 5 pesos usados (`Montserrat` 600/700 + `Roboto` 400/500/700), reduciendo el bundle a `1236` módulos / `2.8 MB` HBC (`31` assets totales).
   - Privacidad mínima en `app.json` (`version: "0.4.0"`, `android.permissions: []`, `bundleIdentifier`/`package: "cl.leonelayala.yaquevemos"`, `ITSAppUsesNonExemptEncryption: false`).
   - Configuración `eas.json` con perfiles `development`, `preview` (`.apk` interno para Android / dispositivo real iOS) y `production`.
-  - Verificación automatizada: `npm run typecheck` OK, `npm test -- --watchAll=false` (**8 suites / 30 tests passed**), `npx expo export --platform android` OK, `node --check` en `bff-proxy/server.mjs` y `cloudflare-worker.mjs` OK.
+  - Verificación automatizada: `npm run typecheck` OK, `npm test -- --watchAll=false` (**8 suites / 31 tests passed**), `npx expo export --platform android` OK, `node --check` en `bff-proxy/server.mjs` y `cloudflare-worker.mjs` OK.

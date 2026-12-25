@@ -98,7 +98,7 @@ Ya,¿Que Vemos/
 4. Comandos de verificación automatizada y build instalable:
    ```powershell
    npm run typecheck                             # tsc --noEmit
-   npm test -- --watchAll=false                  # Jest (8 suites / 30 tests)
+   npm test -- --watchAll=false                  # Jest (8 suites / 31 tests)
    npx eas-cli build --profile preview --platform android   # APK interno (opcional)
    ```
 
