@@ -2,7 +2,7 @@
 
 **Ya, ¿Qué Vemos?** es una aplicación móvil diseñada para eliminar la fatiga de decisión y optimizar el tiempo de descanso o traslado diario. Centraliza recomendaciones sociales, filtra qué capítulos **caben completos** en el tiempo real disponible del usuario, muestra siempre todas las plataformas de streaming (dejando las no disponibles en estado `disabled`, nunca ocultas) y redirige mediante una cascada segura de *deep linking* al capítulo o ficha oficial de la plataforma correspondiente.
 
-> **Estado actual del proyecto:** **Cortes Verticales 1–4 en `main` (`PBI-01`–`PBI-07`) y Corte Vertical 5 (`PBI-08`) en implementación** en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) (Cloudflare Workers activo + Supabase Auth/RLS `sa-east-1`).
+> **Estado actual del proyecto:** **Cortes Verticales 1–5 en `main` (`PBI-01`–`PBI-08`)**, **`PBI-10` en PR #6** (`feat/pbi-10-marca-icono-splash`) y **`PBI-11` (Mis plataformas contratadas)** en rama `feat/pbi-11-mis-plataformas-contratadas` en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) (Cloudflare Workers activo + Supabase Auth/RLS `sa-east-1`). *(La rama `feat/pbi-09-enlaces-directos-plataformas` permanece estacionada esperando API key gratuita de streaming).*
 
 ---
 
@@ -12,13 +12,13 @@
 | --- | --- | --- |
 | **Base UX/UI** | [`00-resumen-ux-ui.md`](00-resumen-ux-ui.md) | Síntesis de Guía de Estilo v2.0, Flujo de Maquetas y Evaluación UX/UI (Nielsen + Think Aloud). |
 | **Visión y Alcance** | [`producto/vision-alcance.md`](producto/vision-alcance.md) | Problema, visión, público objetivo, inclusiones/exclusiones y criterios de éxito. |
-| **Requisitos** | [`producto/requisitos.md`](producto/requisitos.md) | Necesidades (`N-01`–`N-06`), requisitos funcionales (`RF-01`–`RF-12`) y revisión de calidad. |
+| **Requisitos** | [`producto/requisitos.md`](producto/requisitos.md) | Necesidades (`N-01`–`N-09`), requisitos funcionales (`RF-01`–`RF-16`) y revisión de calidad. |
 | **Calidad y Seguridad** | [`producto/calidad-seguridad.md`](producto/calidad-seguridad.md) | Atributos `RNF`, restricciones `RES` y matriz de exposición, privacidad y desarrollo seguro. |
 | **Stack Tecnológico** | [`docs/stack-tecnologico.md`](docs/stack-tecnologico.md) | Propuesta Mobile-First, comparativa y guía para probar en celular desde el Día 1 con Expo Go. |
 | **Arquitectura** | [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura por capas, diagramas Mermaid, modelo de datos, invariantes y registro de ADRs. |
-| **ADRs** | [`docs/adr/`](docs/adr/) | Decisiones arquitectónicas clave (`ADR-01` a `ADR-05`), incluyendo viabilidad de *deep linking*. |
+| **ADRs** | [`docs/adr/`](docs/adr/) | Decisiones arquitectónicas clave (`ADR-01` a `ADR-06`), incluyendo *deep linking* y cuentas RLS. |
 | **Cortes Verticales** | [`producto/plan-cortes-verticales.md`](producto/plan-cortes-verticales.md) | Plan incremental por *Vertical Slices*, exclusiones justificadas y trazabilidad preliminar. |
-| **Product Backlog** | [`producto/backlog/`](producto/backlog/) | `SPIKE-01` y `PBI-01` a `PBI-07` priorizados de extremo a extremo. |
+| **Product Backlog** | [`producto/backlog/`](producto/backlog/) | `SPIKE-01` y `PBI-01` a `PBI-13` priorizados de extremo a extremo. |
 
 ---
 
@@ -31,6 +31,7 @@
 - **Recomendaciones sociales y lista `Para Ver` (`PBI-04`, `PBI-05`):** trazabilidad social (*"Vía Fran"*, *"Vía Fabiola"*, *"Vía Camilo"*), alta `+ Añade tu recomendación` y persistencia local *offline-first* en SQLite.
 - **Preferencias, accesibilidad y distribución (`PBI-07`):** tiempo habitual de trayecto persistente (`default_trip_min`), áreas táctiles `≥ 48 dp`, *subpath imports* de fuentes (`1236` módulos, `2.8 MB` HBC), permisos Android vacíos (`[]`) y perfil `preview` en [`ya-que-vemos-app/eas.json`](ya-que-vemos-app/eas.json).
 - **Cuentas y sincronización cloud (`PBI-08`, `ADR-06`):** autenticación Email/Contraseña con **Supabase Auth** + **RLS** estricto en Postgres (`profiles`, `social_recommendations`, `watchlist_items`), manteniendo el modo invitado *offline-first* en SQLite y limpieza local al cerrar sesión.
+- **Mis plataformas contratadas (`PBI-11`, `INV-01`):** selector de plataformas propias en `Para Ver` (persistencia SQLite + `profiles.subscribed_platforms` en Supabase RLS), priorización/filtro en `Resultados` y etiqueta `Tuya ✓` en `Ficha de Serie` manteniendo siempre visibles las 8 plataformas legales.
 - **Cero estímulos invasivos (`INV-04`):** sin tráilers con reproducción automática ni audio intrusivo.
 
 ---
@@ -62,9 +63,9 @@ Ya,¿Que Vemos/
 │       └── ADR-05-plataformas-siempre-visibles-estado-disabled.md
 ├── producto/
 │   ├── vision-alcance.md             # Visión, problema, alcance y criterios de éxito
-│   ├── requisitos.md                 # Necesidades y RF-01 a RF-12
+│   ├── requisitos.md                 # Necesidades (N-01..N-09) y RF-01 a RF-16
 │   ├── calidad-seguridad.md          # RNF, restricciones y matriz de privacidad/seguridad
-│   ├── plan-cortes-verticales.md     # Cortes Verticales 1–4 y trazabilidad
+│   ├── plan-cortes-verticales.md     # Cortes Verticales 1–5 y evolución
 │   └── backlog/
 │       ├── SPIKE-01.md               # Expo Go en celular + validación real deep links
 │       ├── PBI-01.md                 # Búsqueda y plataformas (habilitadas + disabled)
@@ -73,7 +74,13 @@ Ya,¿Que Vemos/
 │       ├── PBI-04.md                 # Recomendadas sociales y alta manual
 │       ├── PBI-05.md                 # Lista Para Ver y persistencia local
 │       ├── PBI-06.md                 # Catálogo vivo (TMDB vía BFF) y multi-temporada
-│       └── PBI-07.md                 # Preferencias, ajuste fino .penpot, a11y y build EAS
+│       ├── PBI-07.md                 # Preferencias, ajuste fino .penpot, a11y y build EAS
+│       ├── PBI-08.md                 # Cuentas Supabase Auth + RLS + sincronización cloud
+│       ├── PBI-09.md                 # (En pausa) Enlaces directos L2 por país (en rama feat/pbi-09)
+│       ├── PBI-10.md                 # (PR #6) Identidad de marca, ícono oficial, splash y mini-logo
+│       ├── PBI-11.md                 # (Rama actual) Mis plataformas contratadas y priorización
+│       ├── PBI-12.md                 # (Pendiente) Progreso: capítulos vistos y siguiente sugerido
+│       └── PBI-13.md                 # (Pendiente) Compartir por WhatsApp / redes (Share nativo)
 └── ya-que-vemos-app/                 # App móvil (Expo SDK 58 + TypeScript + Expo Router)
     ├── app/                          # Pantallas: index, results, series/[id], time-filter, watchlist, episode/[id]
     └── src/
@@ -99,7 +106,7 @@ Ya,¿Que Vemos/
 4. Comandos de verificación automatizada y build instalable:
    ```powershell
    npm run typecheck                             # tsc --noEmit
-   npm test -- --watchAll=false                  # Jest (8 suites / 31 tests)
+   npm test -- --watchAll=false                  # Jest (11 suites / 46 tests)
    npx eas-cli build --profile preview --platform android   # APK interno (opcional)
    ```
 

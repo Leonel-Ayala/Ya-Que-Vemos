@@ -13,9 +13,11 @@ import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
 import { useAuth } from '../src/context/AuthContext';
 import { localStoreRepository } from '../src/data/localStoreRepository';
+import { SEED_PLATFORMS } from '../src/data/seedData';
 import { pushProfile, softDeleteWatchlistItem } from '../src/data/syncService';
+import { toggleSubscribedPlatform } from '../src/domain/subscribedPlatforms';
 import { DEFAULT_TRIP_MINUTES, QUICK_TIME_CHIPS } from '../src/domain/timeFilter';
-import type { WatchlistItem } from '../src/domain/types';
+import type { PlatformId, WatchlistItem } from '../src/domain/types';
 import {
   colors,
   ergonomics,
@@ -41,18 +43,21 @@ export default function WatchlistScreen() {
   } = useAuth();
   const [items, setItems] = useState<WatchlistItem[]>([]);
   const [defaultTripMin, setDefaultTripMin] = useState<number>(DEFAULT_TRIP_MINUTES);
+  const [subscribedPlatforms, setSubscribedPlatforms] = useState<PlatformId[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadWatchlist = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, savedTripMin] = await Promise.all([
+      const [list, savedTripMin, savedPlatforms] = await Promise.all([
         localStoreRepository.listWatchlist(),
         localStoreRepository.getDefaultTripMinutes(),
+        localStoreRepository.getSubscribedPlatforms(),
       ]);
       setItems(list);
       setDefaultTripMin(savedTripMin);
+      setSubscribedPlatforms(savedPlatforms);
     } finally {
       setLoading(false);
     }
@@ -65,6 +70,31 @@ export default function WatchlistScreen() {
       void pushProfile(user.id, { defaultTripMin: saved });
     }
     setFeedback(`Trayecto habitual guardado: ${saved} min`);
+  };
+
+  const handleTogglePlatform = async (platformId: PlatformId) => {
+    const next = toggleSubscribedPlatform(subscribedPlatforms, platformId);
+    const saved = await localStoreRepository.setSubscribedPlatforms(next);
+    setSubscribedPlatforms(saved);
+    if (user) {
+      void pushProfile(user.id, { subscribedPlatforms: saved });
+    }
+    setFeedback(
+      saved.length === 0
+        ? 'Mostrando todas las plataformas sin filtro personal'
+        : `Mis plataformas: ${saved.length} ${
+            saved.length === 1 ? 'seleccionada' : 'seleccionadas'
+          }`
+    );
+  };
+
+  const handleClearPlatforms = async () => {
+    const saved = await localStoreRepository.setSubscribedPlatforms([]);
+    setSubscribedPlatforms(saved);
+    if (user) {
+      void pushProfile(user.id, { subscribedPlatforms: saved });
+    }
+    setFeedback('Mostrando todas las plataformas sin filtro personal');
   };
 
   useFocusEffect(
@@ -245,6 +275,52 @@ export default function WatchlistScreen() {
           <Text style={styles.prefHint}>
             Se preselecciona al abrir ¿Cuánto Tiempo Tienes? incluso sin conexión
           </Text>
+        </View>
+
+        <View style={styles.prefCard}>
+          <Text style={styles.prefTitle}>Mis plataformas contratadas</Text>
+          <View style={styles.platformsGrid}>
+            {SEED_PLATFORMS.map((platform) => {
+              const active = subscribedPlatforms.includes(platform.id);
+              const brandColor = platformBrandColors[platform.id];
+              return (
+                <Pressable
+                  key={platform.id}
+                  onPress={() => handleTogglePlatform(platform.id)}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: active }}
+                  accessibilityLabel={`${platform.name}${active ? ', seleccionada' : ''}`}
+                  testID={`owned-toggle-${platform.id}`}
+                  style={({ pressed }) => [
+                    styles.platformToggle,
+                    active ? styles.platformToggleActive : styles.platformToggleIdle,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[styles.platformToggleText, { color: brandColor }]}
+                    numberOfLines={1}
+                  >
+                    {active ? `✓ ${platform.name}` : platform.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.prefHint}>
+            Resalta tus plataformas en Resultados y Ficha de Serie. Siempre seguiremos
+            mostrando las 8 plataformas legales.
+          </Text>
+          {subscribedPlatforms.length > 0 ? (
+            <Pressable
+              onPress={handleClearPlatforms}
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar selección de mis plataformas"
+              style={({ pressed }) => [styles.clearPlatformsBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.prefChipText}>Limpiar selección</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {feedback ? (
@@ -501,6 +577,44 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.mutedText,
     textAlign: 'center',
+  },
+  platformsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  platformToggle: {
+    minHeight: ergonomics.minTouchSize,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: '47%',
+    flexGrow: 1,
+  },
+  platformToggleActive: {
+    backgroundColor: '#EAFBF1',
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
+  },
+  platformToggleIdle: {
+    backgroundColor: colors.iceWhite,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+  },
+  platformToggleText: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
+  },
+  clearPlatformsBtn: {
+    minHeight: ergonomics.minTouchSize,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+    backgroundColor: colors.iceWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
   accountCard: {
     backgroundColor: colors.iceWhite,

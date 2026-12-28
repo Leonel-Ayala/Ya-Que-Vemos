@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -12,7 +12,13 @@ import { FeedbackBanner } from '../../src/components/FeedbackBanner';
 import { PlatformSelector } from '../../src/components/PlatformSelector';
 import { SeriesPoster } from '../../src/components/SeriesPoster';
 import { catalogRepository } from '../../src/data/hybridCatalogRepository';
-import type { MediaType, PlatformAvailabilityItem, Series } from '../../src/domain/types';
+import { localStoreRepository } from '../../src/data/localStoreRepository';
+import type {
+  MediaType,
+  PlatformAvailabilityItem,
+  PlatformId,
+  Series,
+} from '../../src/domain/types';
 import { colors, fonts, fontSizes, radii, spacing } from '../../src/theme/tokens';
 
 const MEDIA_BADGES: Record<MediaType, { label: string; bg: string }> = {
@@ -28,7 +34,38 @@ export default function SeriesDetailScreen() {
 
   const [series, setSeries] = useState<Series | null>(null);
   const [platforms, setPlatforms] = useState<PlatformAvailabilityItem[]>([]);
+  const [subscribedPlatforms, setSubscribedPlatforms] = useState<PlatformId[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      localStoreRepository
+        .getSubscribedPlatforms()
+        .then((ids) => {
+          if (active) setSubscribedPlatforms(ids);
+        })
+        .catch(() => {
+          if (active) setSubscribedPlatforms([]);
+        });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
+  const subscribedSet = useMemo(
+    () => new Set<PlatformId>(subscribedPlatforms),
+    [subscribedPlatforms]
+  );
+
+  const matchingOwnedNames = useMemo(
+    () =>
+      platforms
+        .filter((p) => p.status === 'available' && subscribedSet.has(p.platform.id))
+        .map((p) => p.platform.name),
+    [platforms, subscribedSet]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -118,9 +155,18 @@ export default function SeriesDetailScreen() {
             </View>
 
             <View style={styles.platformsCard}>
+              {matchingOwnedNames.length > 0 ? (
+                <View style={styles.ownedBanner}>
+                  <Text style={styles.ownedBannerText}>
+                    {`Disponible en tus plataformas: ${matchingOwnedNames.join(', ')}`}
+                  </Text>
+                </View>
+              ) : null}
+
               <PlatformSelector
                 platforms={platforms}
                 onSelect={handleSelectPlatform}
+                subscribedPlatformIds={subscribedSet}
               />
 
               {!hasAnyAvailable ? (
@@ -204,6 +250,20 @@ const styles = StyleSheet.create({
     borderColor: colors.cardBorder,
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  ownedBanner: {
+    backgroundColor: '#EAFBF1',
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  ownedBannerText: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
+    color: colors.midnightBlue,
+    textAlign: 'center',
   },
   hint: {
     fontFamily: fonts.body,

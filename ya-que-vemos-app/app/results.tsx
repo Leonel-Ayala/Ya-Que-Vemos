@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,9 +12,13 @@ import {
 import { AppHeader } from '../src/components/AppHeader';
 import { FeedbackBanner } from '../src/components/FeedbackBanner';
 import { SeriesPoster } from '../src/components/SeriesPoster';
+import { useAuth } from '../src/context/AuthContext';
 import { catalogRepository } from '../src/data/hybridCatalogRepository';
+import { localStoreRepository } from '../src/data/localStoreRepository';
+import { sortResultsBySubscribedPlatforms } from '../src/domain/subscribedPlatforms';
 import type {
   MediaType,
+  PlatformId,
   SearchExecutionMeta,
   SeriesSearchResult,
 } from '../src/domain/types';
@@ -50,17 +54,42 @@ const MEDIA_BADGE_STYLES: Record<MediaType, { label: string; bg: string }> = {
  */
 export default function ResultsScreen() {
   const router = useRouter();
+  const { user, lastSyncedAt } = useAuth();
   const params = useLocalSearchParams<{ q?: string }>();
   const initialQuery = typeof params.q === 'string' ? params.q : '';
 
   const [query, setQuery] = useState(initialQuery);
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
+  const [subscribedPlatforms, setSubscribedPlatforms] = useState<PlatformId[]>([]);
+  const [onlyMyPlatforms, setOnlyMyPlatforms] = useState(false);
   const [results, setResults] = useState<SeriesSearchResult[]>([]);
   const [meta, setMeta] = useState<SearchExecutionMeta>({
     mode: 'local',
     attribution: null,
   });
   const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      localStoreRepository
+        .getSubscribedPlatforms()
+        .then((ids) => {
+          if (active) setSubscribedPlatforms(ids);
+        })
+        .catch(() => {
+          if (active) setSubscribedPlatforms([]);
+        });
+      return () => {
+        active = false;
+      };
+    }, [user?.id, lastSyncedAt])
+  );
+
+  const subscribedSet = useMemo(
+    () => new Set<PlatformId>(subscribedPlatforms),
+    [subscribedPlatforms]
+  );
 
   useEffect(() => {
     let active = true;
@@ -89,11 +118,12 @@ export default function ResultsScreen() {
   }, [query, mediaFilter]);
 
   const filteredResults = useMemo(() => {
-    if (mediaFilter === 'all') {
-      return results;
-    }
-    return results.filter((entry) => entry.series.mediaType === mediaFilter);
-  }, [results, mediaFilter]);
+    const byMedia =
+      mediaFilter === 'all'
+        ? results
+        : results.filter((entry) => entry.series.mediaType === mediaFilter);
+    return sortResultsBySubscribedPlatforms(byMedia, subscribedSet, onlyMyPlatforms);
+  }, [results, mediaFilter, subscribedSet, onlyMyPlatforms]);
 
   return (
     <View style={styles.screen}>
@@ -159,6 +189,28 @@ export default function ResultsScreen() {
           })}
         </View>
 
+        {subscribedPlatforms.length > 0 ? (
+          <Pressable
+            onPress={() => setOnlyMyPlatforms((prev) => !prev)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: onlyMyPlatforms }}
+            accessibilityLabel="Filtrar resultados solo por mis plataformas contratadas"
+            style={({ pressed }) => [
+              styles.myPlatformsToggle,
+              onlyMyPlatforms
+                ? styles.myPlatformsToggleActive
+                : styles.myPlatformsToggleIdle,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.myPlatformsToggleText}>
+              {onlyMyPlatforms
+                ? `✓ Solo mis plataformas (${subscribedPlatforms.length})`
+                : `Filtrar por mis plataformas (${subscribedPlatforms.length})`}
+            </Text>
+          </Pressable>
+        ) : null}
+
         {loading ? (
           <View style={styles.centerState}>
             <ActivityIndicator size="small" color={colors.oceanBlue} />
@@ -174,16 +226,20 @@ export default function ResultsScreen() {
               variant="coral"
               message="No se hallaron coincidencias..."
               detail={
-                results.length > 0
-                  ? 'Hay resultados en otras categorías. Toca "Todo" para verlos.'
-                  : meta.mode === 'offline-fallback'
-                    ? `Sin conexión. No encontramos "${query.trim()}" en tu catálogo local ni caché.`
-                    : `No encontramos títulos para "${query.trim()}".`
+                onlyMyPlatforms && results.length > 0
+                  ? 'Ningún resultado está en tus plataformas contratadas en Chile.'
+                  : results.length > 0
+                    ? 'Hay resultados en otras categorías. Toca "Todo" para verlos.'
+                    : meta.mode === 'offline-fallback'
+                      ? `Sin conexión. No encontramos "${query.trim()}" en tu catálogo local ni caché.`
+                      : `No encontramos títulos para "${query.trim()}".`
               }
             />
             <Pressable
               onPress={() => {
-                if (results.length > 0) {
+                if (onlyMyPlatforms && results.length > 0) {
+                  setOnlyMyPlatforms(false);
+                } else if (results.length > 0) {
                   setMediaFilter('all');
                 } else {
                   setQuery('');
@@ -193,9 +249,11 @@ export default function ResultsScreen() {
               style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
             >
               <Text style={styles.resetButtonText}>
-                {results.length > 0
-                  ? 'Mostrar todas las categorías'
-                  : 'Ver todo el catálogo local'}
+                {onlyMyPlatforms && results.length > 0
+                  ? 'Mostrar en todas las plataformas'
+                  : results.length > 0
+                    ? 'Mostrar todas las categorías'
+                    : 'Ver todo el catálogo local'}
               </Text>
             </Pressable>
           </View>
@@ -276,18 +334,27 @@ export default function ResultsScreen() {
                   <View style={styles.footerRow}>
                     <View style={styles.badgesWrap}>
                       {available.length > 0 ? (
-                        available.map((item) => (
-                          <View key={item.platform.id} style={styles.availBadge}>
-                            <Text
+                        available.map((item) => {
+                          const isOwned = subscribedSet.has(item.platform.id);
+                          return (
+                            <View
+                              key={item.platform.id}
                               style={[
-                                styles.availBadgeText,
-                                { color: platformBrandColors[item.platform.id] },
+                                styles.availBadge,
+                                isOwned && styles.availBadgeOwned,
                               ]}
                             >
-                              {item.platform.name}
-                            </Text>
-                          </View>
-                        ))
+                              <Text
+                                style={[
+                                  styles.availBadgeText,
+                                  { color: platformBrandColors[item.platform.id] },
+                                ]}
+                              >
+                                {isOwned ? `✓ ${item.platform.name}` : item.platform.name}
+                              </Text>
+                            </View>
+                          );
+                        })
                       ) : (
                         <Text style={styles.noPlatformText}>
                           Ver disponibilidad en CL
@@ -375,6 +442,28 @@ const styles = StyleSheet.create({
   },
   filterChipTextIdle: {
     fontFamily: fonts.label,
+    color: colors.midnightBlue,
+  },
+  myPlatformsToggle: {
+    minHeight: ergonomics.minTouchSize,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myPlatformsToggleActive: {
+    backgroundColor: '#EAFBF1',
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
+  },
+  myPlatformsToggleIdle: {
+    backgroundColor: colors.iceWhite,
+    borderWidth: 1,
+    borderColor: colors.midnightBlue,
+  },
+  myPlatformsToggleText: {
+    fontFamily: fonts.titleSemiBold,
+    fontSize: 13,
     color: colors.midnightBlue,
   },
   centerState: {
@@ -506,6 +595,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     backgroundColor: colors.iceWhite,
+  },
+  availBadgeOwned: {
+    backgroundColor: '#EAFBF1',
+    borderWidth: 1.5,
+    borderColor: colors.mintGreen,
   },
   availBadgeText: {
     fontFamily: fonts.titleSemiBold,

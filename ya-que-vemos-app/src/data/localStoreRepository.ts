@@ -1,5 +1,10 @@
 import { normalizeSearchText } from '../domain/normalizeText';
 import {
+  normalizeSubscribedPlatforms,
+  serializeSubscribedPlatforms,
+  SUBSCRIBED_PLATFORMS_PREF_KEY,
+} from '../domain/subscribedPlatforms';
+import {
   DEFAULT_TRIP_MIN_PREF_KEY,
   normalizeTripMinutes,
 } from '../domain/timeFilter';
@@ -285,6 +290,28 @@ export class LocalStoreRepository {
     return normalized;
   }
 
+  async getSubscribedPlatforms(): Promise<PlatformId[]> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{ value: string }>(
+      'SELECT value FROM user_preferences WHERE key = ?;',
+      SUBSCRIBED_PLATFORMS_PREF_KEY
+    );
+    return normalizeSubscribedPlatforms(row?.value);
+  }
+
+  async setSubscribedPlatforms(ids: PlatformId[]): Promise<PlatformId[]> {
+    const normalized = normalizeSubscribedPlatforms(ids);
+    const db = await getDatabase();
+    await db.runAsync(
+      `INSERT OR REPLACE INTO user_preferences (key, value, updated_at)
+       VALUES (?, ?, ?);`,
+      SUBSCRIBED_PLATFORMS_PREF_KEY,
+      serializeSubscribedPlatforms(normalized),
+      Date.now()
+    );
+    return normalized;
+  }
+
   async getActiveUserId(): Promise<string | null> {
     const db = await getDatabase();
     const row = await db.getFirstAsync<{ value: string }>(
@@ -403,6 +430,7 @@ export class LocalStoreRepository {
   async replaceLocalUserDataFromCloud(data: {
     userId: string;
     defaultTripMin: number;
+    subscribedPlatforms?: PlatformId[];
     recommendations: SocialRecommendation[];
     watchlist: WatchlistItem[];
   }): Promise<void> {
@@ -532,6 +560,14 @@ export class LocalStoreRepository {
       await db.runAsync(
         `INSERT OR REPLACE INTO user_preferences (key, value, updated_at)
          VALUES (?, ?, ?);`,
+        SUBSCRIBED_PLATFORMS_PREF_KEY,
+        serializeSubscribedPlatforms(data.subscribedPlatforms ?? []),
+        now
+      );
+
+      await db.runAsync(
+        `INSERT OR REPLACE INTO user_preferences (key, value, updated_at)
+         VALUES (?, ?, ?);`,
         ACTIVE_USER_PREF_KEY,
         data.userId,
         now
@@ -577,6 +613,10 @@ export class LocalStoreRepository {
         DEFAULT_TRIP_MIN_PREF_KEY,
         '60',
         now
+      );
+      await db.runAsync(
+        'DELETE FROM user_preferences WHERE key = ?;',
+        SUBSCRIBED_PLATFORMS_PREF_KEY
       );
       await db.runAsync(
         'DELETE FROM user_preferences WHERE key = ?;',

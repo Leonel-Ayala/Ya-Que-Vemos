@@ -1,4 +1,5 @@
 import { isSafePosterUrl } from './recommendationRules';
+import { normalizeSubscribedPlatforms } from './subscribedPlatforms';
 import { DEFAULT_TRIP_MINUTES, normalizeTripMinutes } from './timeFilter';
 import type { MediaType, PlatformId, SocialRecommendation, WatchlistItem } from './types';
 
@@ -19,6 +20,7 @@ export interface CloudProfilePayload {
   user_id: string;
   display_name?: string | null;
   default_trip_min?: number;
+  subscribed_platforms?: PlatformId[];
   updated_at: string;
 }
 
@@ -74,6 +76,12 @@ export function resolveEffectiveTripMinutes(
   return normalizeTripMinutes(parsed);
 }
 
+export function resolveEffectiveSubscribedPlatforms(
+  cloudPlatforms: unknown
+): PlatformId[] {
+  return normalizeSubscribedPlatforms(cloudPlatforms);
+}
+
 export function sanitizeCloudPosterUrl(url: string | null | undefined): string | null {
   return isSafePosterUrl(url) ? (url ?? null) : null;
 }
@@ -91,7 +99,11 @@ function clampString(value: string, maxLen: number): string {
 
 export function buildCloudProfilePayload(
   userId: string,
-  input: { displayName?: string | null; defaultTripMin?: number }
+  input: {
+    displayName?: string | null;
+    defaultTripMin?: number;
+    subscribedPlatforms?: PlatformId[];
+  }
 ): CloudProfilePayload {
   const payload: CloudProfilePayload = {
     user_id: userId,
@@ -103,6 +115,11 @@ export function buildCloudProfilePayload(
   }
   if (input.defaultTripMin !== undefined) {
     payload.default_trip_min = normalizeTripMinutes(input.defaultTripMin);
+  }
+  if (input.subscribedPlatforms !== undefined) {
+    payload.subscribed_platforms = normalizeSubscribedPlatforms(
+      input.subscribedPlatforms
+    );
   }
   return payload;
 }
