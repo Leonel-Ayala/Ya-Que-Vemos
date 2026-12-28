@@ -19,7 +19,7 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 
 ---
 
-## 2. Hoja de Ruta Completa (Cortes Verticales 1–4)
+## 2. Hoja de Ruta Completa (Cortes Verticales 1–5 y Evolución)
 
 | Corte | Nombre | Ítems | Esfuerzo | Incremento de Valor |
 | --- | --- | --- | --- | --- |
@@ -28,9 +28,13 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | **Corte 3** | *Catálogo Vivo y Multi-Temporada* | `PBI-06` | `5 pts` | Búsqueda viva vía **TMDB API v3 + BFF Proxy** (`watch/providers` en `CL`, sin API keys en app) + selector de temporadas. |
 | **Corte 4** | *Pulido Visual, Accesibilidad y Distribución* | `PBI-07` | `3 pts` | Ajuste fino con `.penpot`, tiempo por defecto configurable, auditoría a11y/contraste y build instalable EAS (`preview`). |
 | **Corte 5** | *Cuentas en la Nube y Sincronización RLS* | `PBI-08` | `5 pts` | Auth Email/Contraseña con Supabase (`sa-east-1`), aislamiento RLS por usuario y sincronización *offline-first* de `Para Ver`, `Recomendadas` y `default_trip_min`. |
-| **Mis Plataformas** | *Plataformas Contratadas y Priorización* | `PBI-11` | `3 pts` | Selector de las 8 plataformas legales (SQLite + `profiles.subscribed_platforms` en Supabase RLS), resaltado `Tuya ✓` en `Ficha de Serie` y priorización/filtro en `Resultados` respetando `INV-01`. |
+| **Evolución Deep Links** | *Enlaces Directos Nivel 2 Automáticos* | `PBI-09` | `3 pts` | *(Rama estacionada)* Resolución automática de fichas oficiales por país (`CL`) en `bff-proxy` (TMDB + Wikidata + Streaming Availability API). |
+| **Evolución Marca** | *Identidad Visual, Ícono Oficial y Splash* | `PBI-10` | `2 pts` | *(PR #6)* Assets nativos iOS/Android/Web derivados del isotipo oficial (`#026897`), splash screen y `BrandMark` en `Inicio` y `Tu Cuenta`. |
+| **Evolución Personal** | *Mis Plataformas Contratadas* | `PBI-11` | `3 pts` | *(Rama actual)* Selector de las 8 plataformas legales (SQLite + `profiles.subscribed_platforms` en Supabase RLS), resaltado `Tuya ✓` en `Ficha de Serie` y priorización/filtro en `Resultados` (`INV-01`). |
+| **Evolución Progreso** | *Capítulos Vistos y Siguiente Sugerido* | `PBI-12` | `3 pts` | *(Pendiente)* Marcado `"Visto ✓"` por capítulo en SQLite + `public.watched_episodes` en Supabase RLS y detección automática del próximo capítulo (`INV-02`). |
+| **Evolución Social** | *Compartir por WhatsApp / Redes* | `PBI-13` | `2 pts` | *(Pendiente)* Botón nativo `Compartir` (`Share.share`) en `Ficha de Serie` y `Capítulo Al Detalle` con mensaje formateado listo para enviar. |
 
-**Total estimado del backlog activo:** `35 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
+**Total estimado del backlog (`PBI-01`–`PBI-13`):** `45 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
 
 ---
 
@@ -57,5 +61,9 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | Corte 2 | `PBI-05` | `RF-12`, `RNF-SEC-02`, `RNF-OFF-01` | `ADR-04` |
 | Corte 3 | `PBI-06` | `RF-01`–`RF-07`, `RNF-SEC-02`, `RNF-PERF-01` | `ADR-03` |
 | Corte 4 | `PBI-07` | `RNF-ACC-01`, `RNF-USA-01`, `RNF-PRIV-01`, `RES-02` | `ADR-01` |
-| Corte 5 | `PBI-08` | `RF-10`–`RF-12`, `RNF-SEC-02`, `RNF-OFF-01`, `RNF-PRIV-01` | `ADR-04`, `ADR-06` |
-| Mis Plataformas | `PBI-11` | `INV-01`, `INV-04`, `RNF-OFF-01`, `RNF-SEC-02` | `ADR-04`, `ADR-05`, `ADR-06` |
+| Corte 5 | `PBI-08` | `RF-13`, `RF-10`–`RF-12`, `RNF-SEC-02`, `RNF-OFF-01`, `RNF-PRIV-01` | `ADR-04`, `ADR-06` |
+| Deep Links | `PBI-09` | `RF-09`, `RNF-SEC-01`, `INV-03` | `ADR-02` |
+| Marca | `PBI-10` | `RNF-USA-01`, `RNF-PRIV-01`, `INV-04` | `ADR-01` |
+| Mis Plataformas | `PBI-11` | `RF-14`, `INV-01`, `INV-04`, `RNF-OFF-01`, `RNF-SEC-02` | `ADR-04`, `ADR-05`, `ADR-06` |
+| Progreso | `PBI-12` | `RF-15`, `INV-02`, `INV-04`, `RNF-OFF-01`, `RNF-SEC-02` | `ADR-04`, `ADR-06` |
+| Compartir | `PBI-13` | `RF-16`, `INV-04`, `RNF-USA-01`, `RNF-PRIV-01` | `ADR-01` |

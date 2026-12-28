@@ -12,13 +12,13 @@
 | --- | --- | --- |
 | **Base UX/UI** | [`00-resumen-ux-ui.md`](00-resumen-ux-ui.md) | Síntesis de Guía de Estilo v2.0, Flujo de Maquetas y Evaluación UX/UI (Nielsen + Think Aloud). |
 | **Visión y Alcance** | [`producto/vision-alcance.md`](producto/vision-alcance.md) | Problema, visión, público objetivo, inclusiones/exclusiones y criterios de éxito. |
-| **Requisitos** | [`producto/requisitos.md`](producto/requisitos.md) | Necesidades (`N-01`–`N-06`), requisitos funcionales (`RF-01`–`RF-12`) y revisión de calidad. |
+| **Requisitos** | [`producto/requisitos.md`](producto/requisitos.md) | Necesidades (`N-01`–`N-09`), requisitos funcionales (`RF-01`–`RF-16`) y revisión de calidad. |
 | **Calidad y Seguridad** | [`producto/calidad-seguridad.md`](producto/calidad-seguridad.md) | Atributos `RNF`, restricciones `RES` y matriz de exposición, privacidad y desarrollo seguro. |
 | **Stack Tecnológico** | [`docs/stack-tecnologico.md`](docs/stack-tecnologico.md) | Propuesta Mobile-First, comparativa y guía para probar en celular desde el Día 1 con Expo Go. |
 | **Arquitectura** | [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura por capas, diagramas Mermaid, modelo de datos, invariantes y registro de ADRs. |
-| **ADRs** | [`docs/adr/`](docs/adr/) | Decisiones arquitectónicas clave (`ADR-01` a `ADR-05`), incluyendo viabilidad de *deep linking*. |
+| **ADRs** | [`docs/adr/`](docs/adr/) | Decisiones arquitectónicas clave (`ADR-01` a `ADR-06`), incluyendo *deep linking* y cuentas RLS. |
 | **Cortes Verticales** | [`producto/plan-cortes-verticales.md`](producto/plan-cortes-verticales.md) | Plan incremental por *Vertical Slices*, exclusiones justificadas y trazabilidad preliminar. |
-| **Product Backlog** | [`producto/backlog/`](producto/backlog/) | `SPIKE-01` y `PBI-01` a `PBI-07` priorizados de extremo a extremo. |
+| **Product Backlog** | [`producto/backlog/`](producto/backlog/) | `SPIKE-01` y `PBI-01` a `PBI-13` priorizados de extremo a extremo. |
 
 ---
 
@@ -63,9 +63,9 @@ Ya,¿Que Vemos/
 │       └── ADR-05-plataformas-siempre-visibles-estado-disabled.md
 ├── producto/
 │   ├── vision-alcance.md             # Visión, problema, alcance y criterios de éxito
-│   ├── requisitos.md                 # Necesidades y RF-01 a RF-12
+│   ├── requisitos.md                 # Necesidades (N-01..N-09) y RF-01 a RF-16
 │   ├── calidad-seguridad.md          # RNF, restricciones y matriz de privacidad/seguridad
-│   ├── plan-cortes-verticales.md     # Cortes Verticales 1–4 y trazabilidad
+│   ├── plan-cortes-verticales.md     # Cortes Verticales 1–5 y evolución
 │   └── backlog/
 │       ├── SPIKE-01.md               # Expo Go en celular + validación real deep links
 │       ├── PBI-01.md                 # Búsqueda y plataformas (habilitadas + disabled)
@@ -76,7 +76,11 @@ Ya,¿Que Vemos/
 │       ├── PBI-06.md                 # Catálogo vivo (TMDB vía BFF) y multi-temporada
 │       ├── PBI-07.md                 # Preferencias, ajuste fino .penpot, a11y y build EAS
 │       ├── PBI-08.md                 # Cuentas Supabase Auth + RLS + sincronización cloud
-│       └── PBI-11.md                 # Mis plataformas contratadas y priorización
+│       ├── PBI-09.md                 # (En pausa) Enlaces directos L2 por país (en rama feat/pbi-09)
+│       ├── PBI-10.md                 # (PR #6) Identidad de marca, ícono oficial, splash y mini-logo
+│       ├── PBI-11.md                 # (Rama actual) Mis plataformas contratadas y priorización
+│       ├── PBI-12.md                 # (Pendiente) Progreso: capítulos vistos y siguiente sugerido
+│       └── PBI-13.md                 # (Pendiente) Compartir por WhatsApp / redes (Share nativo)
 └── ya-que-vemos-app/                 # App móvil (Expo SDK 58 + TypeScript + Expo Router)
     ├── app/                          # Pantallas: index, results, series/[id], time-filter, watchlist, episode/[id]
     └── src/
