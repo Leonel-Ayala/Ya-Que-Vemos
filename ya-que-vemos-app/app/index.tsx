@@ -135,6 +135,7 @@ export default function HomeScreen() {
       <AppHeader
         title="Ya, ¿Qué Vemos?"
         isDisplay
+        showBrandMark
         onProfilePress={() => router.push('/watchlist')}
       />
 

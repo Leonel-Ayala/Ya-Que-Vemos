@@ -28,8 +28,10 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | **Corte 3** | *Catálogo Vivo y Multi-Temporada* | `PBI-06` | `5 pts` | Búsqueda viva vía **TMDB API v3 + BFF Proxy** (`watch/providers` en `CL`, sin API keys en app) + selector de temporadas. |
 | **Corte 4** | *Pulido Visual, Accesibilidad y Distribución* | `PBI-07` | `3 pts` | Ajuste fino con `.penpot`, tiempo por defecto configurable, auditoría a11y/contraste y build instalable EAS (`preview`). |
 | **Corte 5** | *Cuentas en la Nube y Sincronización RLS* | `PBI-08` | `5 pts` | Auth Email/Contraseña con Supabase (`sa-east-1`), aislamiento RLS por usuario y sincronización *offline-first* de `Para Ver`, `Recomendadas` y `default_trip_min`. |
+| **Identidad de Marca** | *Ícono Oficial, Adaptive Icons, Splash y Mini-Logo* | `PBI-10` | `2 pts` | Assets nativos iOS/Android/Web derivados del isotipo oficial (`#026897`), splash screen y componente `BrandMark` en `Inicio` y `Tu Cuenta`. |
+| **En progreso / Próximos** | *Deep Links L2, Mis Plataformas y Progreso* | `PBI-09`, `PBI-11`, `PBI-12` | `—` | `PBI-09` (rama estacionada esperando API key gratuita), `PBI-11` (plataformas contratadas) y `PBI-12` (capítulos vistos + compartir). |
 
-**Total estimado del backlog:** `32 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
+**Total estimado del backlog activo:** `34 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
 
 ---
 
@@ -57,3 +59,4 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | Corte 3 | `PBI-06` | `RF-01`–`RF-07`, `RNF-SEC-02`, `RNF-PERF-01` | `ADR-03` |
 | Corte 4 | `PBI-07` | `RNF-ACC-01`, `RNF-USA-01`, `RNF-PRIV-01`, `RES-02` | `ADR-01` |
 | Corte 5 | `PBI-08` | `RF-10`–`RF-12`, `RNF-SEC-02`, `RNF-OFF-01`, `RNF-PRIV-01` | `ADR-04`, `ADR-06` |
+| Identidad | `PBI-10` | `RNF-USA-01`, `RNF-PRIV-01`, `INV-04` | `ADR-01` |

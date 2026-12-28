@@ -3,9 +3,14 @@
     "name": "Ya, ¿Qué Vemos?",
     "slug": "ya-que-vemos",
     "scheme": "yaquevemos",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#026897"
+    },
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,

@@ -2,7 +2,7 @@
 
 **Ya, ¿Qué Vemos?** es una aplicación móvil diseñada para eliminar la fatiga de decisión y optimizar el tiempo de descanso o traslado diario. Centraliza recomendaciones sociales, filtra qué capítulos **caben completos** en el tiempo real disponible del usuario, muestra siempre todas las plataformas de streaming (dejando las no disponibles en estado `disabled`, nunca ocultas) y redirige mediante una cascada segura de *deep linking* al capítulo o ficha oficial de la plataforma correspondiente.
 
-> **Estado actual del proyecto:** **Cortes Verticales 1–4 en `main` (`PBI-01`–`PBI-07`) y Corte Vertical 5 (`PBI-08`) en implementación** en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) (Cloudflare Workers activo + Supabase Auth/RLS `sa-east-1`).
+> **Estado actual del proyecto:** **Cortes Verticales 1–5 en `main` (`PBI-01`–`PBI-08`)** y **`PBI-10` (Identidad de Marca, Ícono Oficial y Splash Screen)** en rama dedicada `feat/pbi-10-marca-icono-splash` en [`ya-que-vemos-app/`](ya-que-vemos-app/) + [`bff-proxy/`](bff-proxy/) (Cloudflare Workers activo + Supabase Auth/RLS `sa-east-1`). *(La rama `feat/pbi-09-enlaces-directos-plataformas` permanece estacionada esperando API key gratuita de streaming).*
 
 ---
 
@@ -31,6 +31,7 @@
 - **Recomendaciones sociales y lista `Para Ver` (`PBI-04`, `PBI-05`):** trazabilidad social (*"Vía Fran"*, *"Vía Fabiola"*, *"Vía Camilo"*), alta `+ Añade tu recomendación` y persistencia local *offline-first* en SQLite.
 - **Preferencias, accesibilidad y distribución (`PBI-07`):** tiempo habitual de trayecto persistente (`default_trip_min`), áreas táctiles `≥ 48 dp`, *subpath imports* de fuentes (`1236` módulos, `2.8 MB` HBC), permisos Android vacíos (`[]`) y perfil `preview` en [`ya-que-vemos-app/eas.json`](ya-que-vemos-app/eas.json).
 - **Cuentas y sincronización cloud (`PBI-08`, `ADR-06`):** autenticación Email/Contraseña con **Supabase Auth** + **RLS** estricto en Postgres (`profiles`, `social_recommendations`, `watchlist_items`), manteniendo el modo invitado *offline-first* en SQLite y limpieza local al cerrar sesión.
+- **Identidad de marca y splash (`PBI-10`):** ícono oficial opaco iOS, *adaptive icons* Android (foreground/background/monochrome), *splash screen* `#026897`, favicon actualizado y componente `BrandMark` integrado en `Inicio` y `Tu Cuenta`.
 - **Cero estímulos invasivos (`INV-04`):** sin tráilers con reproducción automática ni audio intrusivo.
 
 ---
@@ -73,7 +74,9 @@ Ya,¿Que Vemos/
 │       ├── PBI-04.md                 # Recomendadas sociales y alta manual
 │       ├── PBI-05.md                 # Lista Para Ver y persistencia local
 │       ├── PBI-06.md                 # Catálogo vivo (TMDB vía BFF) y multi-temporada
-│       └── PBI-07.md                 # Preferencias, ajuste fino .penpot, a11y y build EAS
+│       ├── PBI-07.md                 # Preferencias, ajuste fino .penpot, a11y y build EAS
+│       ├── PBI-08.md                 # Cuentas Supabase Auth + RLS + sincronización cloud
+│       └── PBI-10.md                 # Identidad de marca, ícono oficial, splash y mini-logo
 └── ya-que-vemos-app/                 # App móvil (Expo SDK 58 + TypeScript + Expo Router)
     ├── app/                          # Pantallas: index, results, series/[id], time-filter, watchlist, episode/[id]
     └── src/
@@ -99,7 +102,7 @@ Ya,¿Que Vemos/
 4. Comandos de verificación automatizada y build instalable:
    ```powershell
    npm run typecheck                             # tsc --noEmit
-   npm test -- --watchAll=false                  # Jest (8 suites / 31 tests)
+   npm test -- --watchAll=false                  # Jest (12 suites / 45 tests)
    npx eas-cli build --profile preview --platform android   # APK interno (opcional)
    ```
 
