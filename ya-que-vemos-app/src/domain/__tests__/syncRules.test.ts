@@ -4,6 +4,7 @@ import {
   buildCloudWatchlistPayload,
   extractGuestImportCandidates,
   filterNonDuplicateWatchlistImports,
+  resolveEffectiveSubscribedPlatforms,
   resolveEffectiveTripMinutes,
   sanitizeCloudPosterUrl,
   shouldResetLocalOnAccountChange,
@@ -81,6 +82,18 @@ describe('syncRules (PBI-08)', () => {
     expect(wl.platform_id).toBe('mercado_play');
     expect(wl.poster_url).toBe('https://image.tmdb.org/t/p/w342/p.jpg');
     expect(wl.deleted_at).toBeNull();
+  });
+
+  it('resolves and serializes subscribed platforms safely in profile payloads', () => {
+    const profile = buildCloudProfilePayload('u-1', {
+      subscribedPlatforms: ['disney', 'netflix', 'disney'],
+    });
+    expect(profile.subscribed_platforms).toEqual(['netflix', 'disney']);
+
+    expect(
+      resolveEffectiveSubscribedPlatforms(['mercado_play', 'invalid_site', 'netflix'])
+    ).toEqual(['netflix', 'mercado_play']);
+    expect(resolveEffectiveSubscribedPlatforms(null)).toEqual([]);
   });
 
   it('extracts only user-created guest items and skips duplicate cloud watchlist entries', () => {

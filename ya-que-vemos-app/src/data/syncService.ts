@@ -2,6 +2,7 @@ import {
   buildCloudProfilePayload,
   buildCloudRecommendationPayload,
   buildCloudWatchlistPayload,
+  resolveEffectiveSubscribedPlatforms,
   resolveEffectiveTripMinutes,
   sanitizeCloudPosterUrl,
 } from '../domain/syncRules';
@@ -19,6 +20,7 @@ interface ProfileRow {
   user_id: string;
   display_name: string | null;
   default_trip_min: number;
+  subscribed_platforms: string[] | null;
 }
 
 interface RecommendationRow {
@@ -54,6 +56,7 @@ interface WatchlistRow {
 export interface SyncDownSummary {
   displayName: string | null;
   defaultTripMin: number;
+  subscribedPlatforms: PlatformId[];
   recommendationsCount: number;
   watchlistCount: number;
 }
@@ -75,7 +78,7 @@ export async function syncDownUserData(
   const [profileRes, recsRes, wlRes] = await Promise.all([
     client
       .from('profiles')
-      .select('user_id, display_name, default_trip_min')
+      .select('user_id, display_name, default_trip_min, subscribed_platforms')
       .eq('user_id', userId)
       .maybeSingle(),
     client
@@ -103,11 +106,13 @@ export async function syncDownUserData(
   const existingProfile = profileRes.data as ProfileRow | null;
   let displayName = existingProfile?.display_name ?? fallbackDisplayName ?? null;
   let defaultTripMin = DEFAULT_TRIP_MINUTES;
+  let subscribedPlatforms: PlatformId[] = [];
 
   if (!existingProfile) {
     const newProfilePayload = buildCloudProfilePayload(userId, {
       displayName,
       defaultTripMin: DEFAULT_TRIP_MINUTES,
+      subscribedPlatforms: [],
     });
     const { error: upsertError } = await client
       .from('profiles')
@@ -117,6 +122,9 @@ export async function syncDownUserData(
     defaultTripMin = resolveEffectiveTripMinutes(
       existingProfile.default_trip_min,
       DEFAULT_TRIP_MINUTES
+    );
+    subscribedPlatforms = resolveEffectiveSubscribedPlatforms(
+      existingProfile.subscribed_platforms
     );
     displayName = existingProfile.display_name;
   }
@@ -161,6 +169,7 @@ export async function syncDownUserData(
   await localStoreRepository.replaceLocalUserDataFromCloud({
     userId,
     defaultTripMin,
+    subscribedPlatforms,
     recommendations,
     watchlist,
   });
@@ -168,6 +177,7 @@ export async function syncDownUserData(
   return {
     displayName,
     defaultTripMin,
+    subscribedPlatforms,
     recommendationsCount: recommendations.length,
     watchlistCount: watchlist.length,
   };
@@ -175,7 +185,11 @@ export async function syncDownUserData(
 
 export async function pushProfile(
   userId: string,
-  input: { displayName?: string | null; defaultTripMin?: number }
+  input: {
+    displayName?: string | null;
+    defaultTripMin?: number;
+    subscribedPlatforms?: PlatformId[];
+  }
 ): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;

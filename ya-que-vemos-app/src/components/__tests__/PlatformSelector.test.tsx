@@ -52,4 +52,49 @@ describe('PlatformSelector (INV-01 / ADR-05)', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect.mock.calls[0][0].platform.id).toBe('netflix');
   });
+
+  it('highlights subscribed available platforms with "Tuya ✓" while keeping all 8 visible and disabled blocked (PBI-11)', async () => {
+    const matrix = buildPlatformMatrix(SEED_PLATFORMS, [
+      {
+        seriesId: 'dark',
+        platformId: 'netflix',
+        region: 'CL',
+        isAvailable: true,
+        seriesDeepUrl: 'https://www.netflix.com/title/80100172',
+        verifiedAt: 1,
+      },
+      {
+        seriesId: 'dark',
+        platformId: 'max',
+        region: 'CL',
+        isAvailable: true,
+        seriesDeepUrl: 'https://play.max.com/search',
+        verifiedAt: 1,
+      },
+    ]);
+
+    const onSelect = jest.fn();
+    const { getByTestId, getByText } = await render(
+      <PlatformSelector
+        platforms={matrix}
+        onSelect={onSelect}
+        subscribedPlatformIds={new Set(['netflix', 'prime'])}
+      />
+    );
+
+    expect(getByText('Tuya ✓')).toBeTruthy();
+    expect(getByTestId('platform-netflix').props.accessibilityLabel).toBe(
+      'Elegir Netflix, en tus plataformas'
+    );
+    expect(getByTestId('platform-prime').props.accessibilityState).toEqual({
+      disabled: true,
+    });
+    expect(getByTestId('platform-max').props.accessibilityLabel).toBe('Elegir Max');
+
+    await fireEvent.press(getByTestId('platform-prime'));
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await fireEvent.press(getByTestId('platform-netflix'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
 });

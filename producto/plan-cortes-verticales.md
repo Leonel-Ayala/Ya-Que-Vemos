@@ -28,8 +28,9 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | **Corte 3** | *Catálogo Vivo y Multi-Temporada* | `PBI-06` | `5 pts` | Búsqueda viva vía **TMDB API v3 + BFF Proxy** (`watch/providers` en `CL`, sin API keys en app) + selector de temporadas. |
 | **Corte 4** | *Pulido Visual, Accesibilidad y Distribución* | `PBI-07` | `3 pts` | Ajuste fino con `.penpot`, tiempo por defecto configurable, auditoría a11y/contraste y build instalable EAS (`preview`). |
 | **Corte 5** | *Cuentas en la Nube y Sincronización RLS* | `PBI-08` | `5 pts` | Auth Email/Contraseña con Supabase (`sa-east-1`), aislamiento RLS por usuario y sincronización *offline-first* de `Para Ver`, `Recomendadas` y `default_trip_min`. |
+| **Mis Plataformas** | *Plataformas Contratadas y Priorización* | `PBI-11` | `3 pts` | Selector de las 8 plataformas legales (SQLite + `profiles.subscribed_platforms` en Supabase RLS), resaltado `Tuya ✓` en `Ficha de Serie` y priorización/filtro en `Resultados` respetando `INV-01`. |
 
-**Total estimado del backlog:** `32 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
+**Total estimado del backlog activo:** `35 Puntos de Historia` + `SPIKE-01` (*timeboxed*).
 
 ---
 
@@ -57,3 +58,4 @@ Este documento organiza la implementación de **Ya, ¿Qué Vemos?** por **Cortes
 | Corte 3 | `PBI-06` | `RF-01`–`RF-07`, `RNF-SEC-02`, `RNF-PERF-01` | `ADR-03` |
 | Corte 4 | `PBI-07` | `RNF-ACC-01`, `RNF-USA-01`, `RNF-PRIV-01`, `RES-02` | `ADR-01` |
 | Corte 5 | `PBI-08` | `RF-10`–`RF-12`, `RNF-SEC-02`, `RNF-OFF-01`, `RNF-PRIV-01` | `ADR-04`, `ADR-06` |
+| Mis Plataformas | `PBI-11` | `INV-01`, `INV-04`, `RNF-OFF-01`, `RNF-SEC-02` | `ADR-04`, `ADR-05`, `ADR-06` |

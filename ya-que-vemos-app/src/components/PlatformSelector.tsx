@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { PlatformAvailabilityItem } from '../domain/types';
+import type { PlatformAvailabilityItem, PlatformId } from '../domain/types';
 import {
   colors,
   ergonomics,
@@ -14,6 +14,7 @@ import {
 interface PlatformSelectorProps {
   platforms: PlatformAvailabilityItem[];
   onSelect: (item: PlatformAvailabilityItem) => void;
+  subscribedPlatformIds?: ReadonlySet<PlatformId>;
 }
 
 /**
@@ -24,7 +25,11 @@ interface PlatformSelectorProps {
  * Unavailable platforms are NEVER hidden; they appear disabled with dashed border
  * and accessibilityState={{ disabled: true }}.
  */
-export function PlatformSelector({ platforms, onSelect }: PlatformSelectorProps) {
+export function PlatformSelector({
+  platforms,
+  onSelect,
+  subscribedPlatformIds,
+}: PlatformSelectorProps) {
   const subscriptionItems = platforms.filter((p) => p.platform.tier === 'subscription');
   const freeItems = platforms.filter((p) => p.platform.tier === 'free');
 
@@ -52,17 +57,23 @@ export function PlatformSelector({ platforms, onSelect }: PlatformSelectorProps)
       );
     }
 
+    const isOwned = Boolean(subscribedPlatformIds?.has(item.platform.id));
+
     return (
       <Pressable
         key={item.platform.id}
         onPress={() => onSelect(item)}
         accessibilityRole="button"
         accessibilityState={{ disabled: false }}
-        accessibilityLabel={`Elegir ${item.platform.name}`}
+        accessibilityLabel={
+          isOwned
+            ? `Elegir ${item.platform.name}, en tus plataformas`
+            : `Elegir ${item.platform.name}`
+        }
         testID={`platform-${item.platform.id}`}
         style={({ pressed }) => [
           styles.chip,
-          styles.chipAvailable,
+          isOwned ? styles.chipOwned : styles.chipAvailable,
           pressed && { backgroundColor: pressTheme.bg, borderColor: pressTheme.bg },
         ]}
       >
@@ -77,14 +88,26 @@ export function PlatformSelector({ platforms, onSelect }: PlatformSelectorProps)
             >
               {item.platform.name}
             </Text>
-            <Text
-              style={[
-                styles.chevron,
-                { color: pressed ? pressTheme.text : brandColor },
-              ]}
-            >
-              {'›'}
-            </Text>
+            <View style={styles.rightCluster}>
+              {isOwned ? (
+                <Text
+                  style={[
+                    styles.ownedBadge,
+                    pressed && { color: pressTheme.text },
+                  ]}
+                >
+                  {'Tuya ✓'}
+                </Text>
+              ) : null}
+              <Text
+                style={[
+                  styles.chevron,
+                  { color: pressed ? pressTheme.text : brandColor },
+                ]}
+              >
+                {'›'}
+              </Text>
+            </View>
           </>
         )}
       </Pressable>
@@ -159,6 +182,21 @@ const styles = StyleSheet.create({
   chipAvailable: {
     borderWidth: 1.5,
     borderColor: colors.midnightBlue,
+  },
+  chipOwned: {
+    backgroundColor: '#EAFBF1',
+    borderWidth: 2,
+    borderColor: colors.mintGreen,
+  },
+  rightCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ownedBadge: {
+    fontFamily: fonts.label,
+    fontSize: 10,
+    color: colors.midnightBlue,
   },
   chipDisabled: {
     borderWidth: 1.5,
