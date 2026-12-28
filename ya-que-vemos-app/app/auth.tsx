@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { AppHeader } from '../src/components/AppHeader';
+import { BrandMark } from '../src/components/BrandMark';
 import { FeedbackBanner, type BannerVariant } from '../src/components/FeedbackBanner';
 import { useAuth } from '../src/context/AuthContext';
 import {
@@ -194,6 +195,14 @@ export default function AuthScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.brandRow}>
+            <BrandMark size={52} variant="icon" testID="auth-brand-mark" />
+            <Text style={styles.brandTitle}>Ya, ¿Qué Vemos?</Text>
+            <Text style={styles.brandSubtitle}>
+              Sincroniza tus listas entre dispositivos
+            </Text>
+          </View>
+
           {!isConfigured ? (
             <FeedbackBanner
               variant="sand"
@@ -439,6 +448,23 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+  },
+  brandRow: {
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: spacing.xs,
+  },
+  brandTitle: {
+    fontFamily: fonts.titleBold,
+    fontSize: 18,
+    color: colors.oceanBlue,
+    textAlign: 'center',
+  },
+  brandSubtitle: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.mutedText,
+    textAlign: 'center',
   },
   center: {
     paddingVertical: spacing.xl,

@@ -3,12 +3,14 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, ergonomics, fonts, fontSizes, spacing } from '../theme/tokens';
+import { BrandMark } from './BrandMark';
 
 interface AppHeaderProps {
   title: string;
   subtitle?: string;
   showBack?: boolean;
   isDisplay?: boolean;
+  showBrandMark?: boolean;
   onBackPress?: () => void;
   onProfilePress?: () => void;
 }
@@ -24,6 +26,7 @@ export function AppHeader({
   subtitle,
   showBack = false,
   isDisplay = false,
+  showBrandMark = false,
   onBackPress,
   onProfilePress,
 }: AppHeaderProps) {
@@ -58,6 +61,10 @@ export function AppHeader({
           ) : (
             <View style={styles.backSpacer} />
           )}
+
+          {showBrandMark ? (
+            <BrandMark size={38} variant="raw" testID="app-header-brand-mark" />
+          ) : null}
 
           {onProfilePress ? (
             <Pressable
@@ -111,7 +118,7 @@ const styles = StyleSheet.create({
     paddingRight: spacing.md,
   },
   backSpacer: {
-    width: 48,
+    width: 44,
   },
   backText: {
     fontFamily: fonts.titleBold,
